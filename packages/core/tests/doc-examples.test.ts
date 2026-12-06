@@ -1,5 +1,5 @@
 /**
- * Runs the code examples in the README and in docs/*.md. Every top-level `expr; // <value>` line
+ * Runs the code examples in the READMEs and in docs/*.md. Every top-level `expr; // <value>` line
  * in a ```ts block is evaluated and compared with the value in its comment, so an example cannot
  * drift from the code.
  *
@@ -51,7 +51,9 @@ interface Block {
 const LITERAL =
   /^(\[\s*#[0-9a-f]+(?:\s*,\s*#[0-9a-f]+)*\s*\]|#[0-9a-f]+|'[^']*'|-?\d[\d.e+-]*(?=[\s,]|$)|true|false|null|undefined|\{.*?\}(?=\s|$)|\[.*?\](?=\s|$))/i;
 
+// Paths from packages/core. The repo's root README repeats the quick start, so it is checked too.
 const DOCS = [
+  '../../README.md',
   'README.md',
   ...readdirSync(new URL('../docs/', import.meta.url))
     .filter((f) => f.endsWith('.md'))
@@ -150,6 +152,13 @@ const blocks = DOCS.flatMap(parseDoc)
 describe('doc examples', () => {
   it('finds the examples', () => {
     expect(blocks.reduce((n, b) => n + b.checks.length, 0)).toBeGreaterThan(215);
+    // Both READMEs carry the quick start; losing either one's examples must fail here.
+    for (const file of ['../../README.md', 'README.md']) {
+      expect(
+        blocks.some((b) => b.file === file),
+        file
+      ).toBe(true);
+    }
   });
 
   for (const block of blocks) {
