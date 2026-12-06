@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+### Patch Changes
+
+- Move @colordx/gpu into packages/gpu, release core or gpu from one workflow, and point links at the moved core README ([bfa86db](https://github.com/dkryaklin/colordx/commit/bfa86db7c7a0735aa790d46853c5adb6cc300de3))
+
 ## 1.0.0
 
 The 1.0 covers the full OKLCH / OKLab / LCH / Lab + wide-gamut surface a picker's GPU fast path needs (0.4–0.7), plus the OKHSL / OKHSV picker square, all parity-tested against `@colordx/core@7.0.0`. No breaking changes from 0.7.0: the deprecated `showP3` / `showRec2020` / `borderP3` / `borderRec2020` flags still work (mapped onto `gamuts` layers).
