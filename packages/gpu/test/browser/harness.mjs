@@ -38,6 +38,13 @@ async function serve(route, patch) {
 
 async function installHelpers() {
   const gpu = await import('/src/index.js')
+  const { acquireEngine } = await import('/src/engine.js')
+  const engineGls = {}
+  const flipRows = (data, w, h) => {
+    const px = new Uint8Array(w * h * 4)
+    for (let y = 0; y < h; y++) px.set(data.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4)
+    return px
+  }
   const once = (target, name) => new Promise(res => target.addEventListener(name, res, { once: true }))
   const tick = () => new Promise(res => setTimeout(res, 20))
   const loseExt = new WeakMap()
@@ -58,16 +65,27 @@ async function installHelpers() {
     createRenderer(options = {}, width, height) {
       return gpu.createChartRenderer(makeCanvas(width, height), { model: 'oklch', ...options })
     },
-    readPixels(gl) {
+    engineGl: (p3 = false) => (engineGls[p3] ??= acquireEngine(p3).gl),
+    readPixels(renderer, colorSpace) {
+      const { width, height } = renderer.canvas
+      const settings = colorSpace ? { colorSpace } : undefined
+      return flipRows(renderer.canvas.getContext('2d').getImageData(0, 0, width, height, settings).data, width, height)
+    },
+    readGl(gl) {
       const w = gl.drawingBufferWidth
       const h = gl.drawingBufferHeight
       const px = new Uint8Array(w * h * 4)
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px)
       return px
     },
-    paintAndRead(renderer, opts) {
+    paintAndRead(renderer, opts, colorSpace) {
       renderer.paint(opts)
-      return readPixels(renderer.gl)
+      return readPixels(renderer, colorSpace)
+    },
+    maxDiff(a, b) {
+      let worst = 0
+      for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i] - b[i]))
+      return worst
     },
     diffPixels(a, b) {
       let n = 0
@@ -102,7 +120,7 @@ void main() {
       gl.useProgram(program)
       gl.disable(gl.DITHER)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
-      return Array.from(readPixels(gl))
+      return Array.from(readGl(gl))
     },
     drainErrors(gl) {
       while (gl.getError() !== 0);

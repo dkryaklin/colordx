@@ -44,18 +44,23 @@ Each `paint()` is one full-canvas draw — call it as often as you like, every f
 
 ### `createChartRenderer(canvas, options?)`
 
-Creates a WebGL2 renderer on the canvas (an `HTMLCanvasElement`, or an `OffscreenCanvas` in a worker). Throws a `RangeError` on an unknown `model`. Returns `null` when WebGL2 is unavailable or the driver rejects the shader (the reason is logged with `console.warn`) — keep a CPU fallback for that case.
+Creates a renderer that paints onto the canvas (an `HTMLCanvasElement`, or an `OffscreenCanvas` in a worker). Throws a `RangeError` on an unknown `model`. Returns `null` when WebGL2 is unavailable or the driver rejects the shader (the reason is logged with `console.warn`) — keep a CPU fallback for that case.
 
-> **One-way door:** a canvas that has handed out a WebGL context can never provide a `'2d'` context again. Decide GPU vs CPU per canvas *before* the first paint.
+**One hidden context for the whole page.** Every renderer draws with a shared, hidden WebGL2 context and copies its frame onto the canvas's own 2D context, so:
+
+- the page can hold any number of renderers, of any mix of models, without running into the browser's limit of about 16 WebGL contexts;
+- the canvas stays an ordinary 2D canvas: draw a handle over the frame, or paint a CPU fallback on the same canvas for a model the GPU path does not cover;
+- the frame survives a WebGL context loss, because it lives in the 2D canvas.
+
+A page that paints in both sRGB and Display-P3 uses two hidden contexts, one per output color space. The canvas must not already have a WebGL or `bitmaprenderer` context.
 
 | Option | Default | Description |
 |---|---|---|
 | `model` | `'oklch'` | Polar: `'oklch'` or `'lch'` (CIE LCH, D50). Cartesian: `'oklab'` or `'lab'` (CIE Lab, D50) — same math, axes are `a`/`b` instead of `C`/`H`. Cylinder: `'okhsl'` or `'okhsv'` — Ottosson's picker spaces, where every cell is a real sRGB color (see below) |
-| `contextAttributes` | — | Extra `WebGLContextAttributes` merged over the renderer's defaults. `{ preserveDrawingBuffer: true }` keeps the frame readable via `toDataURL` / `readPixels` afterwards; `{ desynchronized: true }` lowers scrub latency. Only applies when this call creates the context |
 
 ### `renderer.paint(opts)`
 
-Renders one gamut slice. Throws a `RangeError` on a `plane` the renderer's model does not have, an unknown gamut `space`, or more than five borders. Returns `false` while the WebGL context is lost. On restore the renderer re-initializes and repaints the last frame it was asked for, so a picker that only paints on input does not stay blank.
+Renders one gamut slice. Throws a `RangeError` on a `plane` the renderer's model does not have, an unknown gamut `space`, or more than five borders. Returns `false`, leaving the canvas as it was, while the shared WebGL context is lost or the canvas has no size.
 
 | Option | Description |
 |---|---|
@@ -68,7 +73,7 @@ Renders one gamut slice. Throws a `RangeError` on a `plane` the renderer's model
 | `radialLUT` | Radial chroma stretch (`'ab'` plane, Cartesian models) — see below |
 | `transpose` | Swap which screen axis each component occupies (default `false`); `xMax`/`yMax` stay bound to their components |
 | `borderWidth` | Boundary line width in device pixels (default `1`) |
-| `p3Output` | Encode output as Display-P3 (Chrome 104+, Safari 16.4+; silently stays sRGB elsewhere) |
+| `p3Output` | Paint in Display-P3 (Chrome 104+, Safari 16.4+; stays sRGB elsewhere). The canvas's 2D context is created on the first paint, as `display-p3` when this is set and supported — if you take a 2D context before that, create it with `{ colorSpace: 'display-p3' }` yourself |
 
 #### `gamuts` — gamut layers
 
@@ -141,11 +146,11 @@ There is nothing to classify or stretch — the plane *is* the sRGB gamut — so
 
 ### `renderer.destroy()`
 
-Releases the program and texture and makes the renderer inert. It deliberately does *not* lose the WebGL context — a canvas can only ever produce one — so a new renderer can be created on the same canvas afterwards (a React StrictMode remount, say).
+Makes the renderer inert and releases its share of the hidden context, which is torn down when the last renderer on the page is destroyed. A new renderer can be created on the same canvas afterwards.
 
-### `renderer.canvas` · `renderer.gl`
+### `renderer.canvas`
 
-The canvas the renderer owns and its WebGL2 context, exposed for readback, context sharing, or benchmarking. `paint()` sets all the state it needs (program, texture unit 0, blend / scissor / cull / depth / stencil off, color mask on, no vertex array) and does not put yours back — rebind your own state after it. It draws into whatever framebuffer is bound.
+The canvas the renderer paints onto. Read the frame back the usual 2D way (`getImageData`, `toDataURL`). `paint()` replaces the whole canvas and leaves your 2D state (transform, alpha, composite mode) as it found it; an active clip region still applies.
 
 ### `math`
 

@@ -106,7 +106,11 @@ export interface ChartPaintOptions {
    * widths work.
    */
   borderWidth?: number
-  /** Encode output for a display-p3 drawing buffer (wide-gamut displays) */
+  /**
+   * Paint in Display-P3 (wide-gamut displays). The canvas's 2D context is created
+   * on the first paint, as `display-p3` when this is set and supported; create
+   * your own 2D context the same way if you take one before that.
+   */
   p3Output?: boolean
 
 }
@@ -116,17 +120,12 @@ export type ChartCanvas = HTMLCanvasElement | OffscreenCanvas
 
 export interface ChartRenderer {
   readonly canvas: ChartCanvas
-  /** The underlying WebGL2 context, for readback, sharing, or benchmarking */
-  readonly gl: WebGL2RenderingContext
-  /**
-   * Release GPU resources and make the renderer inert. Does not lose the
-   * WebGL context (a canvas can only ever produce one), so a new renderer
-   * can be created on the same canvas afterwards.
-   */
+  /** Make the renderer inert and release its share of the hidden WebGL context */
   destroy(): void
   /**
-   * Render a slice; returns false while the WebGL context is lost. On restore the
-   * renderer repaints the last frame it was asked for.
+   * Render a slice onto the canvas's 2D context. Returns false, leaving the
+   * canvas as it was, while the shared WebGL context is lost or the canvas has
+   * no size. Throws a TypeError if the canvas already has a non-2d context.
    */
   paint(opts: ChartPaintOptions): boolean
 }
@@ -139,23 +138,13 @@ export interface ChartRendererOptions {
    * is in gamut, so `gamuts`, borders and stretch LUTs do not apply.
    */
   model?: ChartModel
-  /**
-   * Extra WebGL context attributes, merged over the renderer's defaults
-   * (`alpha: true, premultipliedAlpha: true, antialias: false, depth: false,
-   * stencil: false`). Useful: `preserveDrawingBuffer: true` to read the canvas
-   * back (`toDataURL`, `readPixels`) after the frame; `desynchronized: true`
-   * for lower-latency scrubbing; `powerPreference`. Overriding `alpha` or
-   * `premultipliedAlpha` changes how the transparent outside-gamut area
-   * composites. Only applies when this call creates the context — a canvas
-   * that already has one keeps its attributes.
-   */
-  contextAttributes?: WebGLContextAttributes
 }
 
 /**
- * Create a WebGL2 chart renderer on the canvas, or null when WebGL2 is
- * unavailable or the driver rejects the shader. Note: the canvas can no longer provide a '2d' context after
- * this succeeds — decide GPU vs CPU before the first paint.
+ * Create a chart renderer that paints onto the canvas, or null when WebGL2 is
+ * unavailable or the driver rejects the shader. Every renderer on the page
+ * draws with a shared, hidden WebGL2 context and copies its frame onto the
+ * canvas's own 2D context, so the canvas stays an ordinary 2D canvas.
  */
 export function createChartRenderer(
   canvas: ChartCanvas,

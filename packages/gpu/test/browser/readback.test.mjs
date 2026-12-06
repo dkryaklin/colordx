@@ -89,11 +89,11 @@ const render = (c, pageOptions) =>
       if (chromaLUT) opts.chromaLUT = new Float32Array(chromaLUT)
       if (radialLUT) opts.radialLUT = new Float32Array(radialLUT)
       if (!renderer.paint(opts)) throw new Error('paint() returned false')
-      const px = readPixels(renderer.gl)
-      const err = renderer.gl.getError()
+      const gl = engineGl(!!paint.p3Output)
+      const err = gl.getError()
       if (err) throw new Error('GL error ' + err)
-      if (paint.p3Output && renderer.gl.drawingBufferColorSpace !== 'display-p3') return null
-      return Array.from(px)
+      if (paint.p3Output && gl.drawingBufferColorSpace !== 'display-p3') return null
+      return Array.from(readPixels(renderer))
     },
     { model: c.model, paint: c.paint, chromaLUT: c.chromaLUT && [...c.chromaLUT], radialLUT: c.radialLUT && [...c.radialLUT], W, H },
     pageOptions

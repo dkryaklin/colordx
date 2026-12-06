@@ -7,18 +7,128 @@ import { useBrowser } from './harness.mjs'
 
 const inPage = useBrowser()
 
-test('a real WebGL2 paint produces pixels', async () => {
+test('a paint lands on the canvas, which stays a 2d canvas', async () => {
   const r = await inPage(() => {
     const renderer = createRenderer()
     if (!renderer) return null
     const ok = renderer.paint(PAINT)
-    const px = readPixels(renderer.gl)
-    return { ok, painted: paintedPixels(px), total: px.length / 4, err: renderer.gl.getError() }
+    const px = readPixels(renderer)
+    return {
+      ok,
+      painted: paintedPixels(px),
+      total: px.length / 4,
+      err: engineGl().getError(),
+      is2d: renderer.canvas.getContext('2d') instanceof CanvasRenderingContext2D,
+    }
   })
   assert.ok(r, 'WebGL2 unavailable in this browser')
   assert.equal(r.ok, true)
   assert.equal(r.err, 0)
+  assert.equal(r.is2d, true)
   assert.ok(r.painted > 100 && r.painted < r.total, `painted ${r.painted} of ${r.total}`)
+})
+
+test('forty renderers of mixed models share one WebGL context per color space', async () => {
+  const r = await inPage(() => {
+    const created = []
+    const original = OffscreenCanvas.prototype.getContext
+    OffscreenCanvas.prototype.getContext = function (type, ...rest) {
+      if (type === 'webgl2') created.push(this)
+      return original.call(this, type, ...rest)
+    }
+    const paints = {
+      oklch: PAINT,
+      oklab: { plane: 'ab', value: 0.7, xMin: -0.4, xMax: 0.4, yMin: -0.4, yMax: 0.4 },
+      okhsl: { plane: 'sl', value: 210, xMax: 100, yMax: 100 },
+      lch: { plane: 'cl', value: 40, xMax: 100, yMax: 150 },
+    }
+    const painted = []
+    Object.keys(paints).forEach(model => {
+      for (let i = 0; i < 10; i++) {
+        const renderer = createRenderer({ model })
+        renderer.paint({ ...paints[model], p3Output: i % 2 === 1 })
+        painted.push(paintedPixels(readPixels(renderer)))
+      }
+    })
+    return { contexts: new Set(created).size, blank: painted.filter(n => n < 100).length, err: engineGl().getError() }
+  })
+  assert.ok(r.contexts <= 2, `${r.contexts} contexts created`)
+  assert.equal(r.blank, 0)
+  assert.equal(r.err, 0)
+})
+
+const paintSmall = afterLarge =>
+  inPage(afterLarge => {
+    if (afterLarge) createRenderer({}, 200, 120).paint(PAINT)
+    const small = createRenderer({}, 96, 64)
+    const first = Array.from(paintAndRead(small, PAINT))
+    const large = createRenderer({ model: 'okhsl' }, 300, 300)
+    large.paint({ plane: 'sl', value: 30, xMax: 100, yMax: 100 })
+    const again = Array.from(paintAndRead(small, PAINT))
+    return { first, again }
+  }, afterLarge)
+
+test('canvases of different sizes do not disturb each other', async () => {
+  const alone = await paintSmall(false)
+  const mixed = await paintSmall(true)
+  assert.ok(alone.first.some(v => v !== 0))
+  assert.deepEqual(mixed.first, alone.first, 'a small canvas painted after a large one')
+  assert.deepEqual(mixed.again, alone.first, 'a small canvas repainted after a larger one of another model')
+})
+
+test('the frame ignores, and leaves alone, the 2d state the page set', async () => {
+  const r = await inPage(() => {
+    const plain = paintAndRead(createRenderer(), PAINT)
+    const renderer = createRenderer()
+    const ctx = renderer.canvas.getContext('2d')
+    ctx.fillStyle = '#f0f'
+    ctx.fillRect(0, 0, 64, 64)
+    ctx.setTransform(2, 0, 0, 2, 10, 10)
+    ctx.globalAlpha = 0.3
+    ctx.globalCompositeOperation = 'lighter'
+    const styled = paintAndRead(renderer, PAINT)
+    const t = ctx.getTransform()
+    return {
+      differing: diffPixels(plain, styled),
+      alpha: ctx.globalAlpha,
+      composite: ctx.globalCompositeOperation,
+      transform: [t.a, t.d, t.e, t.f],
+    }
+  })
+  assert.equal(r.differing, 0)
+  assert.ok(Math.abs(r.alpha - 0.3) < 1e-6)
+  assert.equal(r.composite, 'lighter')
+  assert.deepEqual(r.transform, [2, 2, 10, 10])
+})
+
+test('a canvas that already has a WebGL context is refused with a TypeError', async () => {
+  const r = await inPage(() => {
+    const canvas = makeCanvas()
+    canvas.getContext('webgl2')
+    const renderer = createChartRenderer(canvas)
+    try {
+      renderer.paint(PAINT)
+      return null
+    } catch (e) {
+      return { name: e.name, message: e.message }
+    }
+  })
+  assert.equal(r?.name, 'TypeError')
+  assert.match(r.message, /already has a context that is not 2d/)
+})
+
+test('a destroyed renderer paints nothing, and the next one still works', async () => {
+  const r = await inPage(() => {
+    const first = createRenderer()
+    first.paint(PAINT)
+    first.destroy()
+    first.destroy()
+    const afterDestroy = first.paint(PAINT)
+    const second = createRenderer()
+    return { afterDestroy, painted: paintedPixels(paintAndRead(second, PAINT)) }
+  })
+  assert.equal(r.afterDestroy, false)
+  assert.ok(r.painted > 100)
 })
 
 const p3VsSrgb = simulate =>
@@ -28,65 +138,72 @@ const p3VsSrgb = simulate =>
     if (simulate === 'ignored') {
       Object.defineProperty(proto, 'drawingBufferColorSpace', { configurable: true, get: () => 'srgb', set() {} })
     }
-    const renderer = createRenderer()
-    const srgb = paintAndRead(renderer, { ...PAINT, p3Output: false })
-    const p3 = paintAndRead(renderer, { ...PAINT, p3Output: true })
+    const srgb = paintAndRead(createRenderer(), { ...PAINT, p3Output: false }, 'srgb')
+    const wide = createRenderer()
+    wide.paint({ ...PAINT, p3Output: true })
+    const p3AsSrgb = readPixels(wide, 'srgb')
+    const p3Raw = readPixels(wide, 'display-p3')
+    const gl = engineGl(true)
     return {
-      hasAttr: 'drawingBufferColorSpace' in renderer.gl,
-      space: renderer.gl.drawingBufferColorSpace,
+      hasAttr: 'drawingBufferColorSpace' in gl,
+      space: gl.drawingBufferColorSpace,
+      canvasSpace: wide.canvas.getContext('2d').getContextAttributes().colorSpace,
       painted: paintedPixels(srgb),
-      differing: diffPixels(srgb, p3),
+      sameColors: maxDiff(srgb, p3AsSrgb),
+      rawDiffering: diffPixels(srgb, p3Raw),
     }
   }, simulate)
 
-test('p3Output stays sRGB when drawingBufferColorSpace is absent', async () => {
+test('p3Output shows the same colors when drawingBufferColorSpace is absent', async () => {
   const r = await p3VsSrgb('absent')
   assert.equal(r.hasAttr, false, 'simulation failed: attribute still present')
   assert.ok(r.painted > 100)
-  assert.equal(r.differing, 0, `${r.differing} of ${r.painted} painted pixels were P3-encoded into an sRGB buffer`)
+  assert.equal(r.sameColors, 0, `colors are off by up to ${r.sameColors} on a channel`)
+  assert.equal(r.canvasSpace, 'srgb')
 })
 
-test('p3Output stays sRGB when the display-p3 assignment is ignored', async () => {
+test('p3Output shows the same colors when the display-p3 assignment is ignored', async () => {
   const r = await p3VsSrgb('ignored')
   assert.equal(r.space, 'srgb', 'simulation failed: buffer is not sRGB')
   assert.ok(r.painted > 100)
-  assert.equal(r.differing, 0, `${r.differing} of ${r.painted} painted pixels were P3-encoded into an sRGB buffer`)
+  assert.equal(r.sameColors, 0, `colors are off by up to ${r.sameColors} on a channel`)
+  assert.equal(r.canvasSpace, 'srgb')
 })
 
-test('p3Output still encodes for P3 where the drawing buffer supports it', async t => {
+test('p3Output encodes for P3 where it is supported, and the colors still match sRGB', async t => {
   const r = await p3VsSrgb('supported')
   if (r.space !== 'display-p3') return t.skip('this browser has no display-p3 WebGL drawing buffer')
-  assert.ok(r.differing > 100, `only ${r.differing} pixels differ between the sRGB and P3 frames`)
+  assert.equal(r.canvasSpace, 'display-p3')
+  assert.ok(r.rawDiffering > 100, `only ${r.rawDiffering} pixels differ between the sRGB and P3 encodings`)
+  assert.ok(r.sameColors <= 8, `colors are off by up to ${r.sameColors} on a channel after an 8-bit P3 → sRGB read`)
 })
 
-test('the last frame is back on the canvas after a context restore', async () => {
+test('the canvas keeps its frame through a context loss, and paints again after restore', async () => {
   const r = await inPage(async () => {
-    const renderer = createRenderer({ contextAttributes: { preserveDrawingBuffer: true } })
-    const gl = renderer.gl
+    const renderer = createRenderer()
+    const gl = engineGl()
     const before = paintAndRead(renderer, PAINT)
     await loseContext(gl)
-    const paintWhileLost = renderer.paint(PAINT)
+    const paintWhileLost = renderer.paint({ ...PAINT, value: 30 })
+    const duringLoss = readPixels(renderer)
+    const createdWhileLost = createRenderer()
     await restoreContext(gl)
-    const afterRestore = readPixels(gl)
     const repaintOk = renderer.paint(PAINT)
     return {
       paintedBefore: paintedPixels(before),
       paintWhileLost,
-      paintedAfterRestore: paintedPixels(afterRestore),
-      differingAfterRestore: diffPixels(before, afterRestore),
+      differingDuringLoss: diffPixels(before, duringLoss),
       repaintOk,
-      differingAfterRepaint: diffPixels(before, readPixels(gl)),
+      differingAfterRepaint: diffPixels(before, readPixels(renderer)),
+      lateRenderer: paintedPixels(paintAndRead(createdWhileLost, PAINT)),
     }
   })
   assert.ok(r.paintedBefore > 100)
-  assert.equal(r.paintWhileLost, false, 'paint() must report false while the context is lost')
+  assert.equal(r.paintWhileLost, false)
+  assert.equal(r.differingDuringLoss, 0, 'the canvas lost its frame')
   assert.equal(r.repaintOk, true)
-  assert.equal(r.differingAfterRepaint, 0, 'control: a manual repaint after restore should match the original')
-  assert.equal(
-    r.differingAfterRestore,
-    0,
-    `canvas shows ${r.paintedAfterRestore} painted pixels after restore, ${r.paintedBefore} before`
-  )
+  assert.equal(r.differingAfterRepaint, 0)
+  assert.ok(r.lateRenderer > 100, 'a renderer created during the loss paints after restore')
 })
 
 test('paint() throws on a plane the model does not have, and on an unknown gamut', async () => {
@@ -104,7 +221,7 @@ test('paint() throws on a plane the model does not have, and on an unknown gamut
     const wrongPlane = message(() => renderer.paint({ ...PAINT, plane: 'ab' }))
     const noPlane = message(() => renderer.paint({ ...PAINT, plane: undefined }))
     const wrongGamut = message(() => renderer.paint({ ...PAINT, gamuts: [{ space: 'cmyk', fill: true }] }))
-    return { wrongPlane, noPlane, wrongGamut, differing: diffPixels(before, readPixels(renderer.gl)) }
+    return { wrongPlane, noPlane, wrongGamut, differing: diffPixels(before, readPixels(renderer)) }
   })
   assert.match(r.wrongPlane, /unknown plane "ab" for model "oklch"/)
   assert.match(r.noPlane, /unknown plane "undefined"/)
@@ -112,33 +229,28 @@ test('paint() throws on a plane the model does not have, and on an unknown gamut
   assert.equal(r.differing, 0, 'a rejected paint must leave the previous frame alone')
 })
 
-const createWithRejectedShader = () =>
-  inPage(() => {
-    const canvas = makeCanvas()
-    const listeners = spyListeners(canvas)
+test('a shader the driver rejects yields null, and a later renderer still works', async () => {
+  const r = await inPage(() => {
+    const original = WebGL2RenderingContext.prototype.getShaderParameter
     rejectShaders()
+    let rejected
     try {
-      return { threw: false, isNull: createChartRenderer(canvas) === null, ...listeners }
+      rejected = createChartRenderer(makeCanvas())
     } catch (e) {
-      return { threw: true, message: String(e.message).slice(0, 80), ...listeners }
+      return { threw: e.message }
     }
+    WebGL2RenderingContext.prototype.getShaderParameter = original
+    return { isNull: rejected === null, painted: paintedPixels(paintAndRead(createRenderer(), PAINT)) }
   })
-
-test('a shader the driver rejects yields null, not a throw', async () => {
-  const r = await createWithRejectedShader()
-  assert.equal(r.threw, false, `createChartRenderer threw: ${r.message}`)
+  assert.equal(r.threw, undefined, `createChartRenderer threw: ${r.threw}`)
   assert.equal(r.isNull, true)
+  assert.ok(r.painted > 100)
 })
 
-test('a failed creation leaves no listeners on the canvas', async () => {
-  const r = await createWithRejectedShader()
-  assert.equal(r.added - r.removed, 0, `${r.added} listeners added, ${r.removed} removed`)
-})
-
-test('a compile failure on restore is contained and paint() reports false', async () => {
+test('a compile failure after a restore is contained and paint() reports false', async () => {
   const r = await inPage(async () => {
     const renderer = createRenderer()
-    const gl = renderer.gl
+    const gl = engineGl()
     renderer.paint(PAINT)
     const uncaught = []
     window.addEventListener('error', e => {
@@ -148,61 +260,8 @@ test('a compile failure on restore is contained and paint() reports false', asyn
     await loseContext(gl)
     rejectShaders()
     await restoreContext(gl)
-    drainErrors(gl)
-    const painted = renderer.paint(PAINT)
-    return { uncaught, painted, glError: gl.getError() }
+    return { uncaught, painted: renderer.paint(PAINT) }
   })
-  assert.deepEqual(r.uncaught, [], 'uncaught error escaped the restore handler')
-  assert.equal(r.painted, false, `paint() returned ${r.painted} with no usable program (GL error ${r.glError})`)
+  assert.deepEqual(r.uncaught, [])
+  assert.equal(r.painted, false)
 })
-
-const DISTURBANCES = {
-  'no program bound': `gl.useProgram(null)`,
-  'another program bound': `
-    const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s }
-    const p = gl.createProgram()
-    gl.attachShader(p, mk(gl.VERTEX_SHADER, '#version 300 es\\nvoid main(){gl_Position=vec4(0.0);}'))
-    gl.attachShader(p, mk(gl.FRAGMENT_SHADER, '#version 300 es\\nprecision highp float;out vec4 f;void main(){f=vec4(1.0,0.0,1.0,1.0);}'))
-    gl.linkProgram(p)
-    gl.useProgram(p)`,
-  'a second renderer on the same canvas': `createChartRenderer(gl.canvas, { model: 'okhsl' })`,
-  'scissor test on': `gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 4, 4)`,
-  'blending on': `gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.ONE)`,
-  'color mask off': `gl.colorMask(false, false, false, false)`,
-  'face culling on': `gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT)`,
-  'texture unit changed': `gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())`,
-  'LUT texture unbound from unit 0': `gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null)`,
-}
-
-for (const [name, disturb] of Object.entries(DISTURBANCES)) {
-  for (const stretch of [false, true]) {
-    test(`paint() survives "${name}" (${stretch ? 'chromaLUT stretch' : 'plain'})`, async () => {
-      const r = await inPage(
-        ({ disturb, stretch }) => {
-          const renderer = createRenderer()
-          const gl = renderer.gl
-          const opts = {
-            ...PAINT,
-            gamuts: [
-              { space: 'srgb', border: [1, 1, 1, 1] },
-              { space: 'p3', fill: true },
-            ],
-          }
-          if (stretch) opts.chromaLUT = math.maxChromaLUT({ model: 'oklch', hue: opts.value, gamut: 'p3' })
-          const ref = paintAndRead(renderer, opts)
-          gl.clearColor(1, 0, 1, 1)
-          gl.clear(gl.COLOR_BUFFER_BIT)
-          new Function('gl', disturb)(gl)
-          drainErrors(gl)
-          renderer.paint(opts)
-          const glError = gl.getError()
-          return { painted: paintedPixels(ref), differing: diffPixels(ref, readPixels(gl)), total: ref.length / 4, glError }
-        },
-        { disturb, stretch }
-      )
-      assert.ok(r.painted > 100)
-      assert.equal(r.differing, 0, `${r.differing} of ${r.total} pixels differ from the reference (GL error ${r.glError})`)
-      assert.equal(r.glError, 0, `GL error ${r.glError}`)
-    })
-  }
-}

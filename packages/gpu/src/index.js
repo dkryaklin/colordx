@@ -1,4 +1,4 @@
-import { buildFragment, VERTEX } from './glsl.js'
+import { acquireAnyEngine, acquireEngine, releaseEngine } from './engine.js'
 import { resolveLayers } from './layers.js'
 import { maxChromaLUT, maxChromaRadialLUT } from './math.js'
 import { GAMUTS, getModel, getPlane } from './spaces.js'
@@ -7,120 +7,50 @@ export * as glsl from './chunks.js'
 export * as math from './math.js'
 
 /**
- * Create a WebGL2 chart renderer on the given canvas. Returns null when
- * WebGL2 is unavailable — callers should fall back to a CPU path.
+ * Create a chart renderer that paints onto the given canvas. Returns null when
+ * WebGL2 is unavailable or the driver rejects the shader — fall back to a CPU path.
  *
- * The canvas becomes a WebGL canvas: it can no longer hand out a '2d'
- * context, so decide GPU vs CPU before the first paint.
+ * Every renderer on the page draws with a shared, hidden WebGL2 context (one for
+ * sRGB output, one for Display-P3) and copies its frame onto the canvas's own 2D
+ * context, so the canvas stays an ordinary 2D canvas and any number of renderers
+ * can coexist.
  */
-// Context attributes the renderer's output depends on. Callers may extend or
-// override them via options.contextAttributes (e.g. preserveDrawingBuffer for
-// toDataURL/readback after the frame, desynchronized for low-latency pickers).
-const CONTEXT_ATTRIBUTES = {
-  alpha: true,
-  antialias: false,
-  depth: false,
-  premultipliedAlpha: true,
-  stencil: false,
-}
-
-const STATE_OFF = ['BLEND', 'CULL_FACE', 'DEPTH_TEST', 'DITHER', 'RASTERIZER_DISCARD', 'SCISSOR_TEST', 'STENCIL_TEST']
-
 export function createChartRenderer(canvas, options = {}) {
   const model = options.model ?? 'oklch'
   const { family } = getModel(model)
-  const polar = family === 'polar'
-  const cartesian = family === 'cartesian'
   const cylinder = family === 'cylinder'
-  const gl = canvas.getContext('webgl2', { ...CONTEXT_ATTRIBUTES, ...options.contextAttributes })
-  if (!gl || gl.isContextLost()) return null
 
-  let program = null
-  let uniforms = null
-  let lutTex = null
-  let contextLost = false
+  let engine = acquireAnyEngine()
+  if (!engine) return null
+  if (!engine.supports(model)) {
+    releaseEngine(engine)
+    return null
+  }
+
   let destroyed = false
-  let lastOpts = null
+  let ctx = null
 
-  function init() {
-    const compile = (type, src) => {
-      const s = gl.createShader(type)
-      gl.shaderSource(s, src)
-      gl.compileShader(s)
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-        const log = gl.getShaderInfoLog(s)
-        gl.deleteShader(s)
-        throw new Error('[@colordx/gpu] shader: ' + log)
-      }
-      return s
+  function engineFor(p3) {
+    if (engine.p3 === !!p3) return engine
+    const next = acquireEngine(p3)
+    if (next === engine) {
+      releaseEngine(next)
+    } else if (next) {
+      releaseEngine(engine)
+      engine = next
     }
-    const vs = compile(gl.VERTEX_SHADER, VERTEX)
-    let fs
-    try {
-      fs = compile(gl.FRAGMENT_SHADER, buildFragment(model))
-    } catch (e) {
-      gl.deleteShader(vs)
-      throw e
-    }
-    const linked = gl.createProgram()
-    gl.attachShader(linked, vs)
-    gl.attachShader(linked, fs)
-    gl.linkProgram(linked)
-    // the linked program owns its binary; the shader objects can go now
-    gl.deleteShader(vs)
-    gl.deleteShader(fs)
-    if (!gl.getProgramParameter(linked, gl.LINK_STATUS)) {
-      const log = gl.getProgramInfoLog(linked)
-      gl.deleteProgram(linked)
-      throw new Error('[@colordx/gpu] link: ' + log)
-    }
-    program = linked
-    uniforms = {}
-    for (const name of [
-      'u_res', 'u_xComp', 'u_yComp', 'u_fixedComp', 'u_transpose', 'u_value',
-      'u_xMin', 'u_xMax', 'u_yMin', 'u_yMax',
-      'u_p3Out', 'u_borderWidth',
-      'u_fill', 'u_borderCount', 'u_borderGamut', 'u_borderColor',
-      'u_stretch', 'u_lutTex', 'u_lutN',
-    ]) {
-      uniforms[name] = gl.getUniformLocation(program, name)
-    }
-    if (!cylinder) initLutTex()
+    return engine
   }
 
-  function tryInit() {
-    program = null
-    uniforms = null
-    lutTex = null
-    try {
-      init()
-      return true
-    } catch (e) {
-      console.warn(e.message)
-      return false
-    }
-  }
-
-  // One R32F texture holds every stretch LUT (row 0 = fill stretch, rows 1.. =
-  // per-border position LUTs). NEAREST sampled; the shader does its own linear
-  // interpolation, so no float-filtering extension is needed.
-  function initLutTex() {
-    lutTex = gl.createTexture()
-    gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D, lutTex)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    // 1x1 placeholder keeps the texture complete for non-stretch paints that
-    // bind it without sampling (the real LUT rows are uploaded on stretch).
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array(1))
+  function context(p3) {
+    ctx ??= canvas.getContext('2d', p3 ? { colorSpace: 'display-p3' } : undefined)
+    if (!ctx) throw new TypeError('[@colordx/gpu] the canvas already has a context that is not 2d')
+    return ctx
   }
 
   // Border position LUT for one gamut: pos_g[i] = maxChroma_g[i] / fillLUT[i]
-  // (buildEdge builds the numerator on the same grid; 99 parks the line off-axis
-  // where the gamut pinches). Cached per gamut for the current slice, cleared
-  // when the fixed component changes so scrubbing can't grow it.
+  // (99 parks the line off-axis where the gamut pinches). Cached per gamut for
+  // the current slice, cleared when the fixed component changes.
   let posLutParam
   const posLutCache = new Map()
   function borderPosLUT(param, gamut, fillLUT, buildEdge) {
@@ -140,129 +70,63 @@ export function createChartRenderer(canvas, options = {}) {
     return lut
   }
 
-  const onLost = e => {
-    e.preventDefault()
-    contextLost = true
+  // Chroma stretch: polar 'cl' per lightness row (chromaLUT), Cartesian 'ab'
+  // radially per hue angle (radialLUT). Row 0 is the fill LUT, rows 1.. are each
+  // border's position LUT, so borders draw analytically.
+  function stretchLUT(opts, layers) {
+    let fillLUT = null
+    let buildEdge = null
+    if (family === 'polar' && opts.plane === 'cl' && opts.chromaLUT != null) {
+      fillLUT = opts.chromaLUT
+      buildEdge = gamut => maxChromaLUT({ model, hue: opts.value, gamut, size: fillLUT.length })
+    } else if (family === 'cartesian' && opts.plane === 'ab' && opts.radialLUT != null) {
+      fillLUT = opts.radialLUT
+      buildEdge = gamut => maxChromaRadialLUT({ model, lightness: opts.value, gamut, size: fillLUT.length })
+    }
+    if (!fillLUT) return null
+    const size = fillLUT.length
+    const rows = 1 + layers.borderCount
+    const data = new Float32Array(size * rows)
+    data.set(fillLUT, 0)
+    for (let k = 0; k < layers.borderCount; k++) {
+      const gamut = GAMUTS[layers.borderGamut[k]].name
+      data.set(borderPosLUT(opts.value, gamut, fillLUT, buildEdge), (k + 1) * size)
+    }
+    return { size, rows, data }
   }
-  const onRestored = () => {
-    contextLost = false
-    if (tryInit() && lastOpts) renderer.paint(lastOpts)
-  }
-  if (!tryInit()) return null
-  canvas.addEventListener('webglcontextlost', onLost)
-  canvas.addEventListener('webglcontextrestored', onRestored)
 
-  const renderer = {
+  function blit(source, target, width, height) {
+    target.save()
+    target.setTransform(1, 0, 0, 1, 0, 0)
+    target.globalAlpha = 1
+    target.globalCompositeOperation = 'copy'
+    target.filter = 'none'
+    target.shadowColor = 'transparent'
+    target.imageSmoothingEnabled = false
+    target.drawImage(source, 0, source.height - height, width, height, 0, 0, width, height)
+    target.restore()
+  }
+
+  return {
     canvas,
-    gl,
     destroy() {
-      // Do NOT force-lose the context: a canvas can only ever produce one
-      // WebGL context, so losing it would break any later renderer on the
-      // same canvas (e.g. a React StrictMode remount). Just release the
-      // program and go inert; the context is reclaimed with the canvas.
       if (destroyed) return
       destroyed = true
-      canvas.removeEventListener('webglcontextlost', onLost)
-      canvas.removeEventListener('webglcontextrestored', onRestored)
       posLutCache.clear()
-      lastOpts = null
-      gl.deleteProgram(program)
-      gl.deleteTexture(lutTex)
-      program = null
-      lutTex = null
+      releaseEngine(engine)
     },
     paint(opts) {
       if (destroyed) return false
       const comps = getPlane(model, opts.plane)
       const layers = cylinder ? null : resolveLayers(opts)
-      lastOpts = opts
-      if (contextLost || !program) return false
-
-      if ('drawingBufferColorSpace' in gl) {
-        try {
-          gl.drawingBufferColorSpace = opts.p3Output ? 'display-p3' : 'srgb'
-        } catch {
-          // browser without display-p3 WebGL support: stay in sRGB
-        }
-      }
-      const p3Out = !!opts.p3Output && gl.drawingBufferColorSpace === 'display-p3'
-
-      for (const cap of STATE_OFF) gl.disable(gl[cap])
-      gl.colorMask(true, true, true, true)
-      gl.bindVertexArray(null)
-      gl.useProgram(program)
-      if (lutTex) {
-        gl.activeTexture(gl.TEXTURE0)
-        gl.bindTexture(gl.TEXTURE_2D, lutTex)
-      }
-
-      const width = gl.drawingBufferWidth
-      const height = gl.drawingBufferHeight
-      gl.viewport(0, 0, width, height)
-      gl.clearColor(0, 0, 0, 0)
-      gl.clear(gl.COLOR_BUFFER_BIT)
-      gl.uniform2f(uniforms.u_res, width, height)
-
-      gl.uniform1i(uniforms.u_xComp, comps.x)
-      gl.uniform1i(uniforms.u_yComp, comps.y)
-      gl.uniform1i(uniforms.u_fixedComp, comps.fixed)
-      gl.uniform1i(uniforms.u_transpose, opts.transpose ? 1 : 0)
-      gl.uniform1f(uniforms.u_value, opts.value)
-      gl.uniform1f(uniforms.u_xMin, opts.xMin ?? 0)
-      gl.uniform1f(uniforms.u_xMax, opts.xMax)
-      gl.uniform1f(uniforms.u_yMin, opts.yMin ?? 0)
-      gl.uniform1f(uniforms.u_yMax, opts.yMax)
-      gl.uniform1i(uniforms.u_p3Out, p3Out ? 1 : 0)
-
-      // Okhsl / Okhsv: the sRGB gamut is the whole plane, so there are no layers,
-      // borders or stretch LUTs to set up — the conversion is the whole frame.
-      if (cylinder) {
-        gl.drawArrays(gl.TRIANGLES, 0, 3)
-        return true
-      }
-
-      gl.uniform1f(uniforms.u_borderWidth, opts.borderWidth ?? 1)
-
-      const { fill, borderGamut, borderColor, borderCount } = layers
-
-      // Chroma stretch: polar 'cl' per lightness row (chromaLUT), Cartesian 'ab'
-      // radially per hue angle (radialLUT); other planes have no stretch axis and
-      // stay absolute. Pack the fill LUT (row 0) + each border's position LUT
-      // (rows 1..) into the texture so borders draw analytically.
-      if (uniforms.u_stretch) {
-        let fillLUT = null
-        let buildEdge = null
-        if (polar && opts.plane === 'cl' && opts.chromaLUT != null) {
-          fillLUT = opts.chromaLUT
-          buildEdge = gamut => maxChromaLUT({ model, hue: opts.value, gamut, size: fillLUT.length })
-        } else if (cartesian && opts.plane === 'ab' && opts.radialLUT != null) {
-          fillLUT = opts.radialLUT
-          buildEdge = gamut => maxChromaRadialLUT({ model, lightness: opts.value, gamut, size: fillLUT.length })
-        }
-        gl.uniform1i(uniforms.u_stretch, fillLUT ? 1 : 0)
-        if (fillLUT) {
-          const n = fillLUT.length
-          const rows = 1 + borderCount
-          const data = new Float32Array(n * rows)
-          data.set(fillLUT, 0)
-          for (let k = 0; k < borderCount; k++) {
-            const pos = borderPosLUT(opts.value, GAMUTS[borderGamut[k]].name, fillLUT, buildEdge)
-            data.set(pos, (k + 1) * n)
-          }
-          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, n, rows, 0, gl.RED, gl.FLOAT, data)
-          gl.uniform1i(uniforms.u_lutTex, 0)
-          gl.uniform1i(uniforms.u_lutN, n)
-        }
-      }
-
-      gl.uniform1iv(uniforms.u_fill, fill)
-      gl.uniform1i(uniforms.u_borderCount, borderCount)
-      gl.uniform1iv(uniforms.u_borderGamut, borderGamut)
-      gl.uniform4fv(uniforms.u_borderColor, borderColor)
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      const source = engineFor(opts.p3Output)
+      const target = context(source.p3)
+      const { width, height } = canvas
+      if (!width || !height) return false
+      const lut = layers && stretchLUT(opts, layers)
+      if (!source.draw(model, { width, height, comps, opts, layers, lut })) return false
+      blit(source.canvas, target, width, height)
       return true
     },
   }
-  return renderer
 }

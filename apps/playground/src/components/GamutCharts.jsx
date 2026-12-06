@@ -85,8 +85,7 @@ function ChartCard({ cfg, S, setS, gamuts, cm }) {
   const paintRef = useRef(paint);
   paintRef.current = paint;
 
-  // create the WebGL2 renderer once (destroy() is StrictMode-safe — it keeps
-  // the context so a remount on the same canvas can recreate the program)
+  // create the renderer once; destroy() is StrictMode-safe
   useEffect(() => {
     rendererRef.current = createChartRenderer(canvasRef.current, { model: 'oklch' });
     return () => {
