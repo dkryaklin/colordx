@@ -1,7 +1,7 @@
-// Real-GPU harness: opens a headless Chrome page that can `import('/src/index.js')`
-// straight from this package's source (served by request interception, no server).
+// Headless Chrome page that imports this package's src/ directly.
 
 import { readFile } from 'node:fs/promises'
+import { after, before } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { chromium } from 'playwright-core'
@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core'
 const SRC = new URL('../../src/', import.meta.url)
 const ORIGIN = 'http://gpu.test'
 
-export async function launch() {
+async function launch() {
   const args = ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
   try {
     return await chromium.launch({ channel: 'chrome', args })
@@ -18,51 +18,116 @@ export async function launch() {
   }
 }
 
-// A fresh page per test: several tests patch WebGL2RenderingContext.prototype.
-export async function openPage(browser) {
-  const page = await browser.newPage()
-  await page.route(`${ORIGIN}/**`, async route => {
-    const { pathname } = new URL(route.request().url())
-    if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>gpu</title>' })
-    if (!pathname.startsWith('/src/')) return route.fulfill({ status: 404, body: '' })
-    try {
-      const body = await readFile(fileURLToPath(new URL(pathname.slice('/src/'.length), SRC)))
-      return route.fulfill({ contentType: 'text/javascript', body })
-    } catch {
-      return route.fulfill({ status: 404, body: '' })
+async function serve(route, patch) {
+  const { pathname } = new URL(route.request().url())
+  if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>gpu</title>' })
+  if (!pathname.startsWith('/src/')) return route.fulfill({ status: 404, body: '' })
+  try {
+    const name = pathname.slice('/src/'.length)
+    let body = await readFile(fileURLToPath(new URL(name, SRC)), 'utf8')
+    if (patch[name]) {
+      const patched = patch[name](body)
+      if (patched === body) throw new Error(`patch for ${name} changed nothing`)
+      body = patched
     }
-  })
-  await page.goto(`${ORIGIN}/`)
-  // Helpers shared by every test, living in the page.
-  await page.evaluate(() => {
-    window.makeCanvas = (size = 64) => {
-      const c = document.createElement('canvas')
-      c.width = c.height = size
-      document.body.append(c)
-      return c
-    }
-    window.readPixels = gl => {
+    return route.fulfill({ contentType: 'text/javascript', body })
+  } catch {
+    return route.fulfill({ status: 404, body: '' })
+  }
+}
+
+async function installHelpers() {
+  const gpu = await import('/src/index.js')
+  const once = (target, name) => new Promise(res => target.addEventListener(name, res, { once: true }))
+  const tick = () => new Promise(res => setTimeout(res, 20))
+  const loseExt = new WeakMap()
+
+  Object.assign(window, {
+    math: gpu.math,
+    createChartRenderer: gpu.createChartRenderer,
+    PAINT: { plane: 'cl', value: 150, xMax: 1, yMax: 0.37, gamuts: [{ space: 'srgb', fill: true }] },
+
+    makeCanvas(width = 64, height = width) {
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      document.body.append(canvas)
+      return canvas
+    },
+    createRenderer(options = {}, width, height) {
+      return gpu.createChartRenderer(makeCanvas(width, height), { model: 'oklch', ...options })
+    },
+    readPixels(gl) {
       const w = gl.drawingBufferWidth
       const h = gl.drawingBufferHeight
       const px = new Uint8Array(w * h * 4)
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px)
       return px
-    }
-    // pixels (not channels) that differ between two RGBA buffers
-    window.diffPixels = (a, b) => {
+    },
+    paintAndRead(renderer, opts) {
+      renderer.paint(opts)
+      return readPixels(renderer.gl)
+    },
+    diffPixels(a, b) {
       let n = 0
       for (let i = 0; i < a.length; i += 4) {
         if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3]) n++
       }
       return n
-    }
-    // one macrotask, so a dispatching event (and its handlers) has fully finished
-    window.tick = () => new Promise(res => setTimeout(res, 20))
-    window.paintedPixels = px => {
+    },
+    paintedPixels(px) {
       let n = 0
       for (let i = 3; i < px.length; i += 4) if (px[i] !== 0) n++
       return n
-    }
+    },
+    drainErrors(gl) {
+      while (gl.getError() !== 0);
+    },
+    async loseContext(gl) {
+      const lost = once(gl.canvas, 'webglcontextlost')
+      loseExt.set(gl, gl.getExtension('WEBGL_lose_context'))
+      loseExt.get(gl).loseContext()
+      await lost
+      await tick()
+    },
+    async restoreContext(gl) {
+      const restored = once(gl.canvas, 'webglcontextrestored')
+      loseExt.get(gl).restoreContext()
+      await restored
+      await tick()
+    },
+    rejectShaders() {
+      WebGL2RenderingContext.prototype.getShaderParameter = () => false
+    },
+    spyListeners(canvas) {
+      const counts = { added: 0, removed: 0 }
+      const add = canvas.addEventListener.bind(canvas)
+      const remove = canvas.removeEventListener.bind(canvas)
+      canvas.addEventListener = (...a) => (counts.added++, add(...a))
+      canvas.removeEventListener = (...a) => (counts.removed++, remove(...a))
+      return counts
+    },
   })
-  return page
+}
+
+export function useBrowser() {
+  let browser
+  before(async () => {
+    browser = await launch()
+  })
+  after(async () => {
+    await browser?.close()
+  })
+
+  return async function inPage(fn, arg, { patch = {} } = {}) {
+    const page = await browser.newPage()
+    try {
+      await page.route(`${ORIGIN}/**`, route => serve(route, patch))
+      await page.goto(`${ORIGIN}/`)
+      await page.evaluate(installHelpers)
+      return await page.evaluate(fn, arg)
+    } finally {
+      await page.close()
+    }
+  }
 }
