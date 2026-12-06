@@ -1,6 +1,6 @@
 {
   "name": "@colordx/gpu",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "description": "colordx color math on the GPU — OKLCH/LCH/OKLab/Lab/OKHSL/OKHSV conversions and gamut tests as generated GLSL, parity-tested against @colordx/core. Ships a WebGL2 renderer for gamut slices and picker planes",
   "author": "Dmitrii Kriaklin",
   "license": "MIT",

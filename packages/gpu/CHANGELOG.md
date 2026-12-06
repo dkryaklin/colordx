@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0
+
+### Major Changes
+
+- Keep p3Output in sRGB where the gpu drawing buffer has no display-p3, repaint the last frame after a context restore, return null when the driver rejects the shader, and set the GL state paint() depends on, with headless Chrome tests for each ([9911ef4](https://github.com/dkryaklin/colordx/commit/9911ef4a9aabd6356ff7eec55d137ef4904b9e45))
+- Paint the centre pixel of a radialLUT disc, which the gpu shader left transparent on an even-sized canvas ([79c0768](https://github.com/dkryaklin/colordx/commit/79c076846bc24fea5e08d9ac3b7d2b71d64338fe))
+- List the gpu gamuts and models in one table that generates the shader, converters and error messages, throw on an unknown model, plane or gamut and on a sixth border, and remove the deprecated showP3, showRec2020, borderP3 and borderRec2020 flags ([f57ad10](https://github.com/dkryaklin/colordx/commit/f57ad10a3869d97e4a54912fde0dcd764835ec29))
+- Export the gpu shader math as GLSL chunks with include guards, so the conversions, gamut matrices, srgbFromLinear and inGamut can be used in any WebGL2 shader, and build the renderer from the same strings ([0dace7b](https://github.com/dkryaklin/colordx/commit/0dace7be629fa95808f1042244b0bf8ebb3331af))
+- Paint every gpu chart with one shared hidden WebGL context per color space and copy the frame onto the canvas's own 2D context, so a page can hold any number of renderers and the canvas stays a 2D canvas, and remove renderer.gl and contextAttributes ([b6dede6](https://github.com/dkryaklin/colordx/commit/b6dede62a146bd3a4630caccd57f1d9f5a07ed8e))
+
 ## 1.0.1
 
 ### Patch Changes
