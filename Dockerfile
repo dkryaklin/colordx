@@ -8,9 +8,11 @@ RUN npm install -g pnpm@${PNPM_VERSION}
 # Manifests first so the install layer is cached across source edits.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/core/package.json ./packages/core/
+COPY packages/gpu/package.json ./packages/gpu/
 COPY apps/playground/package.json ./apps/playground/
 RUN pnpm install --frozen-lockfile --filter colordx-playground...
 COPY packages/core ./packages/core
+COPY packages/gpu ./packages/gpu
 COPY apps/playground ./apps/playground
 # The playground and every workspace package it depends on, dependencies first.
 RUN pnpm --filter colordx-playground... build

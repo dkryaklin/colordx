@@ -124,6 +124,9 @@ importers:
       prettier:
         specifier: ^3.8.1
         version: 3.9.6
+      publint:
+        specifier: ^0.3.18
+        version: 0.3.24
       tsx:
         specifier: ^4.21.0
         version: 4.23.13
@@ -137,8 +140,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core
       '@colordx/gpu':
-        specifier: ^1.0.0
-        version: 1.0.0
+        specifier: workspace:*
+        version: link:../../packages/gpu
       '@nanostores/persistent':
         specifier: ^1.3.5
         version: 1.3.5(nanostores@1.5.3)
@@ -223,9 +226,6 @@ importers:
       prettier:
         specifier: ^3.8.1
         version: 3.9.6
-      publint:
-        specifier: ^0.3.18
-        version: 0.3.24
       tinycolor2:
         specifier: ^1.6.0
         version: 1.6.0
@@ -244,6 +244,12 @@ importers:
       vitest:
         specifier: ^4.1.0
         version: 4.1.11(@vitest/coverage-v8@4.1.11)(vite@8.2.2(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.0))
+
+  packages/gpu:
+    devDependencies:
+      '@colordx/core':
+        specifier: workspace:^
+        version: link:../core
 
 packages:
 
@@ -623,9 +629,6 @@ packages:
   '@clack/prompts@1.8.0':
     resolution: {integrity: sha512-PXzLZ8N34rxmuo4dJg3xtOXhcBse94qGjDqsteoEYrFrrZ5FSjIGwMAuOcv64ln8rHVBBD06XeVGr+/JX+plcA==}
     engines: {node: '>= 20.12.0'}
-
-  '@colordx/gpu@1.0.0':
-    resolution: {integrity: sha512-up+WV806Cge1Pqsi4N9vEnzCxYOQ451G6iDPchzN0ILgNiR8HDZP23BR5AOKhG1HIyaziXy+JbFE0Lj1gI53DQ==}
 
   '@emnapi/core@1.11.1':
     resolution: {integrity: sha512-RSvbQmHzdKzNsLYa/wHrbc3KN4sYLKAdPZxqiM2HATqv/SBk2/ENSHpvXGaLOMcsAyz0poEGqkmmKYG3OWiJEQ==}
@@ -4672,8 +4675,6 @@ snapshots:
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.2
       sisteransi: 1.0.5
-
-  '@colordx/gpu@1.0.0': {}
 
   '@emnapi/core@1.11.1':
     dependencies:

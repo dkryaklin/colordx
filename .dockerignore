@@ -9,6 +9,7 @@
 **/reports
 **/.stryker-tmp
 **/tests
+**/test
 **/scripts/oklch-slice-264.png
 *.log
 .DS_Store

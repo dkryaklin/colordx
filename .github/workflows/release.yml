@@ -3,6 +3,13 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      package:
+        description: 'Package'
+        required: true
+        type: choice
+        options:
+          - core
+          - gpu
       bump:
         description: 'Version bump'
         required: true
@@ -18,11 +25,15 @@ concurrency:
 
 jobs:
   release:
-    name: Release
+    name: Release @colordx/${{ inputs.package }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
+    env:
+      PACKAGE: ${{ inputs.package }}
+      PACKAGE_NAME: '@colordx/${{ inputs.package }}'
+      PACKAGE_DIR: packages/${{ inputs.package }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,17 +53,19 @@ jobs:
         run: npm install -g npm@latest
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @colordx/core build
+      # Every package, dependencies first: gpu's parity tests import core's build.
+      - run: pnpm build:packages
+      - run: pnpm --filter "${PACKAGE_NAME}" test
       - run: pnpm exec publint
-        working-directory: packages/core
+        working-directory: ${{ env.PACKAGE_DIR }}
 
       # A run that pushed its version bump but failed to publish leaves main a version ahead of npm.
       # Publish that version as-is instead of generating changesets and bumping a second time.
       - name: Check for unpublished version
         id: pending
         run: |
-          VERSION=$(node -p "require('./packages/core/package.json').version")
-          if OUT=$(npm view "@colordx/core@${VERSION}" version 2>&1); then
+          VERSION=$(node -p "require('./${PACKAGE_DIR}/package.json').version")
+          if OUT=$(npm view "${PACKAGE_NAME}@${VERSION}" version 2>&1); then
             echo "${VERSION} is already on npm"
           elif grep -q E404 <<<"$OUT"; then
             echo "${VERSION} is not on npm yet, publishing it without a new bump"
@@ -66,7 +79,7 @@ jobs:
         id: last
         if: steps.pending.outputs.version == ''
         run: |
-          TAG=$(git describe --tags --abbrev=0 --match '@colordx/core@*' 2>/dev/null || echo "")
+          TAG=$(git describe --tags --abbrev=0 --match "${PACKAGE_NAME}@*" 2>/dev/null || echo "")
           if [ -z "$TAG" ]; then
             TAG=$(git rev-list --max-parents=0 HEAD | head -1)
           fi
@@ -91,26 +104,29 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add packages/core/package.json packages/core/CHANGELOG.md .changeset
-          git diff --staged --quiet || (git commit -m "chore: release" && git push)
+          git add "${PACKAGE_DIR}/package.json" "${PACKAGE_DIR}/CHANGELOG.md" .changeset
+          git diff --staged --quiet || (git commit -m "chore: release ${PACKAGE_NAME}" && git push)
 
-      # npm, not `changeset publish`: in a pnpm repo changesets hands off to `pnpm publish`, and it
-      # rejects --provenance since 2.31. npm is the path proven with trusted publishing and provenance.
+      # Packed by pnpm, published by npm. `pnpm pack` turns `workspace:` ranges into real versions,
+      # which `npm publish` from the folder would ship as-is. npm, not `changeset publish`: in a pnpm
+      # repo changesets hands off to `pnpm publish`, and it rejects --provenance since 2.31. npm is the
+      # path proven with trusted publishing and provenance.
       - name: Publish to npm
-        working-directory: packages/core
+        working-directory: ${{ env.PACKAGE_DIR }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          if npm view "@colordx/core@${VERSION}" version >/dev/null 2>&1; then
+          if npm view "${PACKAGE_NAME}@${VERSION}" version >/dev/null 2>&1; then
             echo "${VERSION} is already on npm, nothing to publish"
           else
-            npm publish --provenance --access public
+            pnpm pack --pack-destination "$RUNNER_TEMP"
+            npm publish "$RUNNER_TEMP/colordx-${PACKAGE}-${VERSION}.tgz" --provenance --access public
           fi
 
       - name: Create GitHub release
-        working-directory: packages/core
+        working-directory: ${{ env.PACKAGE_DIR }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          TAG="@colordx/core@${VERSION}"
+          TAG="${PACKAGE_NAME}@${VERSION}"
           NOTES=$(VERSION="$VERSION" node -e '
             const fs = require("fs");
             const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
@@ -118,9 +134,15 @@ jobs:
             const match = changelog.match(new RegExp("## " + version.replace(/\./g, "\\.") + "\\n([\\s\\S]*?)(?=\\n## |$)"));
             process.stdout.write(match ? match[1].trim() : "");
           ')
-          gh release create "${TAG}" \
-            --title "v${VERSION}" \
-            --notes "${NOTES}" \
-            2>/dev/null || true
+          # A rerun after a failed publish finds the release already there; anything else must fail loudly,
+          # because the next release diffs against this tag. Core keeps the repo's "Latest" badge.
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "${TAG} already has a release"
+          else
+            gh release create "${TAG}" \
+              --title "${PACKAGE_NAME} v${VERSION}" \
+              --notes "${NOTES}" \
+              --latest=$([ "${PACKAGE}" = core ] && echo true || echo false)
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

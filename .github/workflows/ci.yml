@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   ci:
-    name: Typecheck / Lint / Test
+    name: Typecheck / Lint / Build / Test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,4 +33,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
+      # Packages first: gpu's parity tests import core's build.
+      - run: pnpm build:packages
       - run: pnpm test

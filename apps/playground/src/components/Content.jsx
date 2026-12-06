@@ -87,10 +87,10 @@ rgbToOklch(parseHex('#ff0000'))              // unrounded { l, c, h, alpha }`;
         </div>
       </div>
       <div className="cli-links">
-        <a href="https://github.com/dkryaklin/colordx#readme" target="_blank" rel="noopener noreferrer">
+        <a href="https://github.com/dkryaklin/colordx/tree/main/packages/core#readme" target="_blank" rel="noopener noreferrer">
           Full API ↗
         </a>
-        <a href="https://github.com/dkryaklin/colordx#migrating-from-tinycolor2" target="_blank" rel="noopener noreferrer">
+        <a href="https://github.com/dkryaklin/colordx/tree/main/packages/core#migrating-from-tinycolor2" target="_blank" rel="noopener noreferrer">
           From tinycolor2 ↗
         </a>
       </div>

@@ -1,0 +1,56 @@
+{
+  "name": "@colordx/gpu",
+  "version": "1.0.0",
+  "description": "colordx color math on the GPU — OKLCH/LCH/OKLab/Lab/OKHSL/OKHSV conversions and gamut tests as generated GLSL, parity-tested against @colordx/core. Ships a WebGL2 renderer for gamut slices and picker planes",
+  "author": "Dmitrii Kriaklin",
+  "license": "MIT",
+  "homepage": "https://colordx.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dkryaklin/colordx.git",
+    "directory": "packages/gpu"
+  },
+  "bugs": {
+    "url": "https://github.com/dkryaklin/colordx/issues"
+  },
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node --test 'test/*.test.mjs'"
+  },
+  "keywords": [
+    "color",
+    "oklch",
+    "oklab",
+    "okhsl",
+    "okhsv",
+    "lch",
+    "webgl",
+    "webgl2",
+    "gpu",
+    "shader",
+    "display-p3",
+    "rec2020",
+    "wide-gamut",
+    "gamut",
+    "color-picker",
+    "colordx"
+  ],
+  "devDependencies": {
+    "@colordx/core": "workspace:^"
+  }
+}

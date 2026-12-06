@@ -9,17 +9,24 @@ import { join } from 'node:path';
 // Each note is the commit subject with its conventional-commit prefix stripped. Merge commits,
 // release commits, and commits that touch nothing publishable are skipped.
 
-const PACKAGE_NAME = '@colordx/core';
 const REPO_URL = 'https://github.com/dkryaklin/colordx';
 const VALID_BUMPS = new Set(['major', 'minor', 'patch']);
 
-// Caller decides the bump.
+// Each releasable package: its folder under packages/ and the paths in it that ship to npm or
+// shape the built artifact. A commit that touches none of them gets no changelog line.
+const PACKAGES: Record<string, string[]> = {
+  core: ['src', 'package.json', 'README.md', 'LICENSE', 'tsup.config.ts'],
+  gpu: ['src', 'package.json', 'README.md', 'LICENSE'],
+};
+
+// Caller picks the package and the bump.
+const PACKAGE = process.env.PACKAGE ?? '';
 const BUMP = process.env.BUMP;
 // Ref to diff against (last release tag, branch name, or SHA).
 const BASE_REF = process.env.BASE_REF ?? process.env.BASE_BRANCH ?? 'main';
 
-// Paths that actually ship to npm or affect the built artifact.
-const PUBLISHABLE_PATHS = ['src', 'package.json', 'README.md', 'LICENSE', 'tsup.config.ts'].map((p) => `packages/core/${p}`);
+const PACKAGE_NAME = `@colordx/${PACKAGE}`;
+const PUBLISHABLE_PATHS = (PACKAGES[PACKAGE] ?? []).map((p) => `packages/${PACKAGE}/${p}`);
 
 type Commit = { sha: string; short: string; subject: string };
 
@@ -50,6 +57,9 @@ function summaryFromSubject(subject: string): string {
 }
 
 function main() {
+  if (!(PACKAGE in PACKAGES)) {
+    throw new Error(`PACKAGE env must be one of: ${Object.keys(PACKAGES).join(', ')} (got "${PACKAGE}")`);
+  }
   if (!BUMP || !VALID_BUMPS.has(BUMP)) {
     throw new Error(`BUMP env must be one of: ${[...VALID_BUMPS].join(', ')} (got "${BUMP}")`);
   }
