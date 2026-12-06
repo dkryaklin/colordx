@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { colordx } from '../src/index.js';
 
-const ROOT = join(import.meta.dirname ?? __dirname, '..');
+// Repo root: the logo lives in assets/ (README) and the playground's public/ (favicon).
+const ROOT = join(import.meta.dirname ?? __dirname, '..', '..', '..');
 const ASSETS = join(ROOT, 'assets');
-const PLAYGROUND_PUBLIC = join(ROOT, 'playground', 'public');
+const PLAYGROUND_PUBLIC = join(ROOT, 'apps', 'playground', 'public');
 const SCRATCH = mkdtempSync(join(tmpdir(), 'colordx-logos-'));
 
 mkdirSync(ASSETS, { recursive: true });
@@ -75,7 +76,7 @@ const masterSvg = buildMasterSvg();
 const svgPath = join(ASSETS, 'logo.svg');
 writeFileSync(svgPath, masterSvg);
 writeFileSync(join(PLAYGROUND_PUBLIC, 'favicon.svg'), masterSvg);
-console.log('assets/logo.svg + playground/public/favicon.svg');
+console.log('assets/logo.svg + apps/playground/public/favicon.svg');
 
 function svgToPng(pngPath: string, size: number) {
   execSync(`rsvg-convert -w ${size} -h ${size} ${svgPath} -o ${pngPath}`);
@@ -94,7 +95,7 @@ const faviconPngs = [16, 32, 48].map((size) => {
   return p;
 });
 execSync(`magick ${faviconPngs.join(' ')} ${join(PLAYGROUND_PUBLIC, 'favicon.ico')}`);
-console.log(`  → playground/public/favicon.ico (16/32/48 packed)`);
+console.log(`  → apps/playground/public/favicon.ico (16/32/48 packed)`);
 rmSync(SCRATCH, { recursive: true, force: true });
 
 console.log('\nBrand palette hex (for shields.io):');

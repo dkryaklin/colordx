@@ -4,9 +4,11 @@
 .git
 .github
 .changeset
-bench
-coverage
-test
-scripts/oklch-slice-264.png
+**/bench
+**/coverage
+**/reports
+**/.stryker-tmp
+**/tests
+**/scripts/oklch-slice-264.png
 *.log
 .DS_Store

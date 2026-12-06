@@ -4,11 +4,11 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - 'playground/**'
+      - 'apps/playground/**'
   pull_request:
     branches: [main]
     paths-ignore:
-      - 'playground/**'
+      - 'apps/playground/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

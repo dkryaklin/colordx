@@ -1,26 +1,19 @@
-# Keep in sync with the "packageManager" field in package.json / playground/package.json.
+# Keep in sync with the "packageManager" field in the root package.json.
 ARG PNPM_VERSION=12.3.4
 
-FROM node:24-alpine AS core
+FROM node:24-alpine AS build
 ARG PNPM_VERSION
 WORKDIR /app
 RUN npm install -g pnpm@${PNPM_VERSION}
+# Manifests first so the install layer is cached across source edits.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
-COPY tsup.config.ts tsconfig.json ./
-COPY src ./src
-RUN pnpm build
-
-FROM node:24-alpine AS playground
-ARG PNPM_VERSION
-WORKDIR /app
-RUN npm install -g pnpm@${PNPM_VERSION}
-COPY --from=core /app/dist ./dist
-WORKDIR /app/playground
-COPY playground/package.json playground/pnpm-lock.yaml playground/pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
-COPY playground/ ./
-RUN pnpm build
+COPY packages/core/package.json ./packages/core/
+COPY apps/playground/package.json ./apps/playground/
+RUN pnpm install --frozen-lockfile --filter colordx-playground...
+COPY packages/core ./packages/core
+COPY apps/playground ./apps/playground
+# The playground and every workspace package it depends on, dependencies first.
+RUN pnpm --filter colordx-playground... build
 
 # Caddy runs as an unprivileged user and listens on 8080.
 FROM caddy:2-alpine
@@ -28,8 +21,8 @@ FROM caddy:2-alpine
 # hand both to the runtime user so it can write there.
 RUN addgroup -S -g 1001 caddy && adduser -S -u 1001 -G caddy caddy \
   && chown -R caddy:caddy /data /config
-COPY --from=playground /app/playground/dist /usr/share/caddy
-COPY playground/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/apps/playground/dist /usr/share/caddy
+COPY apps/playground/Caddyfile /etc/caddy/Caddyfile
 USER caddy
 
 EXPOSE 8080

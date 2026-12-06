@@ -42,15 +42,16 @@ jobs:
         run: npm install -g npm@latest
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - run: pnpm --filter @colordx/core build
       - run: pnpm exec publint
+        working-directory: packages/core
 
       # A run that pushed its version bump but failed to publish leaves main a version ahead of npm.
       # Publish that version as-is instead of generating changesets and bumping a second time.
       - name: Check for unpublished version
         id: pending
         run: |
-          VERSION=$(node -p "require('./package.json').version")
+          VERSION=$(node -p "require('./packages/core/package.json').version")
           if OUT=$(npm view "@colordx/core@${VERSION}" version 2>&1); then
             echo "${VERSION} is already on npm"
           elif grep -q E404 <<<"$OUT"; then
@@ -90,12 +91,13 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json CHANGELOG.md .changeset
+          git add packages/core/package.json packages/core/CHANGELOG.md .changeset
           git diff --staged --quiet || (git commit -m "chore: release" && git push)
 
       # npm, not `changeset publish`: in a pnpm repo changesets hands off to `pnpm publish`, and it
       # rejects --provenance since 2.31. npm is the path proven with trusted publishing and provenance.
       - name: Publish to npm
+        working-directory: packages/core
         run: |
           VERSION=$(node -p "require('./package.json').version")
           if npm view "@colordx/core@${VERSION}" version >/dev/null 2>&1; then
@@ -105,6 +107,7 @@ jobs:
           fi
 
       - name: Create GitHub release
+        working-directory: packages/core
         run: |
           VERSION=$(node -p "require('./package.json').version")
           TAG="@colordx/core@${VERSION}"

@@ -19,7 +19,6 @@
     "dist",
     "coverage",
     "reports",
-    "playground",
     "bench",
     ".stryker-tmp"
   ],

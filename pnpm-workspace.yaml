@@ -1,3 +1,9 @@
-# esbuild's postinstall fetches its platform binary; tsup is dead without it.
+packages:
+  - packages/*
+  - apps/*
+
+# esbuild's postinstall fetches its platform binary; tsup and Vite are dead without it.
 allowBuilds:
   esbuild: true
+minimumReleaseAgeExclude:
+  - '@colordx/gpu@1.0.0'

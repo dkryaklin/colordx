@@ -19,7 +19,7 @@ const BUMP = process.env.BUMP;
 const BASE_REF = process.env.BASE_REF ?? process.env.BASE_BRANCH ?? 'main';
 
 // Paths that actually ship to npm or affect the built artifact.
-const PUBLISHABLE_PATHS = ['src', 'package.json', 'README.md', 'tsup.config.ts'];
+const PUBLISHABLE_PATHS = ['src', 'package.json', 'README.md', 'LICENSE', 'tsup.config.ts'].map((p) => `packages/core/${p}`);
 
 type Commit = { sha: string; short: string; subject: string };
 
