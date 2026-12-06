@@ -1,0 +1,11 @@
+---
+import Layout from '../layouts/Layout.astro';
+import GpuApp from '../islands/GpuApp.jsx';
+---
+
+<Layout
+  title="GPU charts · colordx"
+  description="One color in six color models and eighteen live gamut charts, plus the whole OKLCH gamut as small multiples. Every chart is painted on the GPU by @colordx/gpu through one shared WebGL context."
+>
+  <GpuApp client:only="react" />
+</Layout>

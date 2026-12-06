@@ -1,5 +1,5 @@
 ---
-import { Pipette, Layers, Contrast, Palette, Terminal } from 'lucide-react';
+import { Pipette, Layers, Contrast, Palette, Cpu, Terminal } from 'lucide-react';
 import '../styles.css';
 
 const { title, description, ogTitle = title, ogDescription = description, noindex = false } = Astro.props;
@@ -14,6 +14,7 @@ const NAV = [
   { to: '/palette', label: 'Palette', Icon: Layers },
   { to: '/contrast', label: 'Contrast', Icon: Contrast },
   { to: '/theme', label: 'Theme', Icon: Palette },
+  { to: '/gpu', label: 'GPU', Icon: Cpu },
   { to: '/#cli', label: 'CLI', Icon: Terminal },
 ];
 ---

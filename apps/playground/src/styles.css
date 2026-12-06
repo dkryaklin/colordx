@@ -1160,6 +1160,200 @@ code {
 }
 
 /* ===================================================================
+   GPU PAGE
+   =================================================================== */
+
+.gpu-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin-bottom: 14px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+
+.gpu-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background: var(--surface);
+}
+
+.gpu-stat b {
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--t1);
+}
+
+.gpu-stat span {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--t3);
+}
+
+.gpu-play {
+  width: auto;
+  gap: 6px;
+  padding: 0 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.gpu-wall {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.gpu-space {
+  overflow: hidden;
+}
+
+.gpu-space-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 14px 10px;
+}
+
+.gpu-space-name {
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  color: var(--t1);
+}
+
+.gpu-space-note {
+  font-size: 12px;
+  color: var(--t3);
+}
+
+.gpu-space-values {
+  margin-left: auto;
+  display: flex;
+  gap: 12px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--t3);
+  font-variant-numeric: tabular-nums;
+}
+
+.gpu-space-values b,
+.gpu-fixed b {
+  color: var(--t1);
+  font-weight: 600;
+}
+
+.gpu-planes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border-top: 1px solid var(--border);
+}
+
+.gpu-plane,
+.gpu-multiple {
+  margin: 0;
+  min-width: 0;
+  background: var(--surface);
+}
+
+.gpu-plane figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+.gpu-fixed {
+  color: var(--t3);
+}
+
+.gpu-slice {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  cursor: crosshair;
+  touch-action: none;
+  background: #0c0c0f;
+}
+
+.gpu-slice canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.gpu-multiples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--cell, 104px), 1fr));
+  gap: 6px;
+}
+
+.gpu-multiple {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+
+.gpu-multiple:hover {
+  border-color: var(--border-ctrl);
+}
+
+.gpu-multiple.on {
+  border-color: var(--accent);
+}
+
+.gpu-multiple figcaption {
+  padding: 4px 6px 5px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  text-align: center;
+  color: var(--t3);
+  font-variant-numeric: tabular-nums;
+}
+
+.gpu-multiple.on figcaption {
+  color: var(--accent);
+}
+
+.gpu-slice--sm {
+  cursor: pointer;
+}
+
+@media (max-width: 980px) {
+  .gpu-wall {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .gpu-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gpu-space-note {
+    display: none;
+  }
+}
+
+/* ===================================================================
    ACTIVE BAR (tool pages)
    =================================================================== */
 
