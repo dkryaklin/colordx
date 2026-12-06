@@ -326,6 +326,9 @@ float stretchBorderCov(int row, float nChroma, float tLight, float chromaAxisPx,
 // the analytic screen-gradient of f = r - pos(angle) — no hardware derivative, so
 // the LUT warp can't corrupt the width.
 const RADIAL_STRETCH = `
+float hueTurn(float a, float b) {
+  return (a == 0.0 && b == 0.0) ? 0.0 : atan(b, a) / TAU;
+}
 float sampleLUTwrap(int row, float t) {
   float x = fract(t) * float(u_lutN);
   int i = int(floor(x));
@@ -346,7 +349,7 @@ float samplePosLUTwrap(int row, float t, out float slope) {
 float radialBorderCov(int row, float na, float nb, float ka, float kb) {
   float r = max(length(vec2(na, nb)), 1e-6);
   float dpos;
-  float pos = samplePosLUTwrap(row, atan(nb, na) / TAU, dpos);
+  float pos = samplePosLUTwrap(row, hueTurn(na, nb), dpos);
   float f = r - pos;
   float inv = dpos / (TAU * r * r);
   float dfdna = na / r + nb * inv;
@@ -469,7 +472,7 @@ ${polar ? `  float nChroma = (u_xComp == 1) ? g.x : g.y;
 ` : ''}${cartesian ? `  float na = comp[1];
   float nb = comp[2];
   if (u_stretch) {
-    float maxC = sampleLUTwrap(0, atan(nb, na) / TAU);
+    float maxC = sampleLUTwrap(0, hueTurn(na, nb));
     comp[1] = na * maxC;
     comp[2] = nb * maxC;
   }
