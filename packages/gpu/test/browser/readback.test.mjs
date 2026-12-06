@@ -243,9 +243,9 @@ const MUTATIONS = [
   },
   {
     name: 'the P3 matrix used for the a98 gamut test',
-    file: 'glsl.js',
-    from: "fld[2] = overflow(${mul3(SRGB_TO_A98, 'lin')});",
-    to: "fld[2] = overflow(${mul3(SRGB_TO_P3, 'lin')});",
+    file: 'spaces.js',
+    from: "{ name: 'a98', matrix: SRGB_TO_A98 }",
+    to: "{ name: 'a98', matrix: SRGB_TO_P3 }",
     caughtBy: 'oklch ch filled to a98',
   },
   {

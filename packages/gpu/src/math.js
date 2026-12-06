@@ -14,8 +14,10 @@ import {
   SRGB_TO_REC2020,
   XYZ_TO_SRGB,
 } from './constants.js'
+import { GAMUTS, MODELS, getGamutIndex, getModel } from './spaces.js'
 
 const DEG_TO_RAD = Math.PI / 180
+const CHROMA_MODELS = Object.keys(MODELS).filter(m => MODELS[m].family !== 'cylinder')
 
 // Cartesian cores: (L, a, b) → linear sRGB. The polar twins reach these by
 // turning (C, H) into (a, b) first, so oklch/oklab (and lch/lab) share one
@@ -69,41 +71,16 @@ export function lchToLinearSrgb(l, c, h) {
   return labToLinearSrgb(l, c * Math.cos(hr), c * Math.sin(hr))
 }
 
-export function srgbLinearToP3Linear(r, g, b) {
-  const M = SRGB_TO_P3
-  return [
-    M[0] * r + M[1] * g + M[2] * b,
-    M[3] * r + M[4] * g + M[5] * b,
-    M[6] * r + M[7] * g + M[8] * b,
-  ]
-}
+const mul3 = M => (r, g, b) => [
+  M[0] * r + M[1] * g + M[2] * b,
+  M[3] * r + M[4] * g + M[5] * b,
+  M[6] * r + M[7] * g + M[8] * b,
+]
 
-export function srgbLinearToRec2020Linear(r, g, b) {
-  const M = SRGB_TO_REC2020
-  return [
-    M[0] * r + M[1] * g + M[2] * b,
-    M[3] * r + M[4] * g + M[5] * b,
-    M[6] * r + M[7] * g + M[8] * b,
-  ]
-}
-
-export function srgbLinearToA98Linear(r, g, b) {
-  const M = SRGB_TO_A98
-  return [
-    M[0] * r + M[1] * g + M[2] * b,
-    M[3] * r + M[4] * g + M[5] * b,
-    M[6] * r + M[7] * g + M[8] * b,
-  ]
-}
-
-export function srgbLinearToProphotoLinear(r, g, b) {
-  const M = SRGB_TO_PROPHOTO
-  return [
-    M[0] * r + M[1] * g + M[2] * b,
-    M[3] * r + M[4] * g + M[5] * b,
-    M[6] * r + M[7] * g + M[8] * b,
-  ]
-}
+export const srgbLinearToP3Linear = mul3(SRGB_TO_P3)
+export const srgbLinearToRec2020Linear = mul3(SRGB_TO_REC2020)
+export const srgbLinearToA98Linear = mul3(SRGB_TO_A98)
+export const srgbLinearToProphotoLinear = mul3(SRGB_TO_PROPHOTO)
 
 // Okhsl / Okhsv (Björn Ottosson): the sRGB gamut as a cylinder over the OKLCH hue. Ported
 // line-for-line from core's okgamut.ts / okhsl.ts / okhsv.ts (same constants, same operation
@@ -344,30 +321,15 @@ export function srgbFromLinear(n) {
 // makes: every channel of the target gamut within [0, 1]. EPS matches the
 // shader's GAP so the LUT lands the boundary where the renderer draws it.
 const GAMUT_EPS = 1e-7
-const GAMUT_TO_LINEAR = {
-  srgb: lin => lin,
-  p3: lin => srgbLinearToP3Linear(lin[0], lin[1], lin[2]),
-  rec2020: lin => srgbLinearToRec2020Linear(lin[0], lin[1], lin[2]),
-  a98: lin => srgbLinearToA98Linear(lin[0], lin[1], lin[2]),
-  prophoto: lin => srgbLinearToProphotoLinear(lin[0], lin[1], lin[2]),
-}
+const GAMUT_TO_LINEAR = GAMUTS.map(({ matrix }) => {
+  if (!matrix) return lin => lin
+  const mul = mul3(matrix)
+  return lin => mul(lin[0], lin[1], lin[2])
+})
 
 // The chroma search is polar; a Cartesian model name means its polar twin.
-// Unknown names throw rather than silently computing for the wrong model —
-// the result would look plausible and be wrong.
-const POLAR_TWIN = { oklch: 'oklch', oklab: 'oklch', lch: 'lch', lab: 'lch' }
-
-function toPolarModel(model) {
-  const polar = POLAR_TWIN[model]
-  if (!polar) throw new RangeError(`[@colordx/gpu] unknown model "${model}" (oklch, lch, oklab, lab)`)
-  return polar
-}
-
-function toGamutLinear(gamut) {
-  const fn = GAMUT_TO_LINEAR[gamut]
-  if (!fn) throw new RangeError(`[@colordx/gpu] unknown gamut "${gamut}" (srgb, p3, a98, rec2020, prophoto)`)
-  return fn
-}
+const toPolarModel = model => getModel(model, CHROMA_MODELS).polar
+const toGamutLinear = gamut => GAMUT_TO_LINEAR[getGamutIndex(gamut)]
 
 function assertFinite(value, name) {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -436,7 +398,7 @@ export function maxChromaLUT({ model = 'oklch', hue, gamut = 'srgb', size = CHRO
   assertFinite(hue, 'hue')
   const polarModel = toPolarModel(model)
   const toLinear = toGamutLinear(gamut)
-  const lMax = polarModel === 'lch' ? 100 : 1
+  const lMax = MODELS[polarModel].lMax
   const lut = new Float32Array(size)
   for (let i = 0; i < size; i++) {
     const l = size === 1 ? 0 : (i / (size - 1)) * lMax

@@ -1,17 +1,8 @@
 // GLSL sources, generated from the same constants module as the JS twin so
 // shader math is colordx math by construction.
 
-import {
-  D50_TO_D65,
-  LAB,
-  OKGAMUT,
-  OKLAB,
-  SRGB_TO_A98,
-  SRGB_TO_P3,
-  SRGB_TO_PROPHOTO,
-  SRGB_TO_REC2020,
-  XYZ_TO_SRGB,
-} from './constants.js'
+import { D50_TO_D65, LAB, OKGAMUT, OKLAB, SRGB_TO_P3, XYZ_TO_SRGB } from './constants.js'
+import { GAMUTS, MAX_BORDERS, MODELS, getModel } from './spaces.js'
 
 // format a JS number as a GLSL float literal
 const f = n => {
@@ -260,13 +251,36 @@ vec3 toLinearSrgb(float L, float a, float b) { return labToLinearSrgb(L, a, b); 
   okhsv: OKLAB_CORE + OKHSV_CORE,
 }
 
-export const GAMUT_MODELS = ['oklch', 'lch', 'oklab', 'lab']
-export const CYLINDER_MODELS = ['okhsl', 'okhsv']
+export const CYLINDER_MODELS = Object.keys(MODELS).filter(m => MODELS[m].family === 'cylinder')
+export const GAMUT_MODELS = Object.keys(MODELS).filter(m => MODELS[m].family !== 'cylinder')
 
-const HELPERS = `
+const HEADER = `#version 300 es
+precision highp float;
+out vec4 frag;
+uniform vec2 u_res;
+uniform int u_xComp, u_yComp, u_fixedComp;
+uniform bool u_transpose;
+uniform float u_value;
+uniform float u_xMin, u_xMax, u_yMin, u_yMax;
+uniform bool u_p3Out;`
+
+const SRGB_ENCODE = `
 vec3 srgbEncode(vec3 c) {
   return mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-}
+}`
+
+const COMPONENTS = `
+  vec2 uv = (gl_FragCoord.xy + vec2(-0.5, 0.5)) / u_res;
+  vec2 g = u_transpose ? uv.yx : uv;
+
+  float comp[3];
+  comp[u_xComp] = mix(u_xMin, u_xMax, g.x);
+  comp[u_yComp] = mix(u_yMin, u_yMax, g.y);
+  comp[u_fixedComp] = u_value;`
+
+const QUANTIZE = `enc = floor(enc * 255.0 + 1e-3) / 255.0;`
+
+const HELPERS = `
 float overflow(vec3 c) {
   vec3 d = max(c - 1.0, -c);
   return max(d.r, max(d.g, d.b));
@@ -364,35 +378,18 @@ float radialBorderCov(int row, float na, float nb, float ka, float kb) {
 // reference's cusp fit can overshoot the gamut by a hair at s = 100, exactly as core's
 // okhslToRgb / okhsvToRgb clamp) and quantized the same way as the gamut models.
 function buildCylinderFragment(model) {
-  return `#version 300 es
-precision highp float;
-out vec4 frag;
-uniform vec2 u_res;
-uniform int u_xComp, u_yComp, u_fixedComp;
-uniform bool u_transpose;
-uniform float u_value;
-uniform float u_xMin, u_xMax, u_yMin, u_yMax;
-uniform bool u_p3Out;
+  return `${HEADER}
 
 ${CONVERSIONS[model]}
-vec3 srgbEncode(vec3 c) {
-  return mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-}
+${SRGB_ENCODE}
 
-void main() {
-  vec2 uv = (gl_FragCoord.xy + vec2(-0.5, 0.5)) / u_res;
-  vec2 g = u_transpose ? uv.yx : uv;
-
-  float comp[3];
-  comp[u_xComp] = mix(u_xMin, u_xMax, g.x);
-  comp[u_yComp] = mix(u_yMin, u_yMax, g.y);
-  comp[u_fixedComp] = u_value;
+void main() {${COMPONENTS}
 
   vec3 lin = clamp(toLinearSrgb(comp[0], comp[1], comp[2]), 0.0, 1.0);
   vec3 enc = u_p3Out
     ? srgbEncode(clamp(${mul3(SRGB_TO_P3, 'lin')}, 0.0, 1.0))
     : srgbEncode(lin);
-  enc = floor(enc * 255.0 + 1e-3) / 255.0;
+  ${QUANTIZE}
   frag = vec4(enc, 1.0);
 }`
 }
@@ -420,80 +417,58 @@ void main() {
 // channel can dip a hair below zero across a few pixels, so the max-of-channels
 // field has a kink and the first-order estimate can paint a faint speck or two.
 export function buildFragment(model) {
-  if (!CONVERSIONS[model]) throw new RangeError(`[@colordx/gpu] unknown model "${model}" (${Object.keys(CONVERSIONS).join(', ')})`)
-  if (CYLINDER_MODELS.includes(model)) return buildCylinderFragment(model)
-  const polar = model === 'oklch' || model === 'lch'
-  const cartesian = model === 'oklab' || model === 'lab'
-  const lMax = model === 'lch' || model === 'lab' ? 100 : 1
+  const { family, lMax } = getModel(model)
+  if (family === 'cylinder') return buildCylinderFragment(model)
+  const polar = family === 'polar'
+  const N = GAMUTS.length
   const contourExpr = 'contour(fld[u_borderGamut[k]], fldPx[u_borderGamut[k]])'
-  const insideExpr = 'fld[u_borderGamut[k]] <= GAP'
-  const borderCov = polar
-    ? `u_stretch ? stretchBorderCov(k + 1, nChroma, tLight, chromaAxisPx, lightAxisPxT) : ${contourExpr}`
-    : cartesian
-      ? `u_stretch ? radialBorderCov(k + 1, na, nb, ka, kb) : ${contourExpr}`
-      : contourExpr
-  return `#version 300 es
-precision highp float;
-out vec4 frag;
-uniform vec2 u_res;
-uniform int u_xComp, u_yComp, u_fixedComp;
-uniform bool u_transpose;
-uniform float u_value;
-uniform float u_xMin, u_xMax, u_yMin, u_yMax;
-uniform bool u_p3Out;
+  const stretchCov = polar
+    ? 'stretchBorderCov(k + 1, nChroma, tLight, chromaAxisPx, lightAxisPxT)'
+    : 'radialBorderCov(k + 1, na, nb, ka, kb)'
+  const fields = GAMUTS.map(({ matrix }, i) => `  fld[${i}] = overflow(${matrix ? mul3(matrix, 'lin') : 'lin'});`)
+  return `${HEADER}
 uniform float u_borderWidth;
-uniform int u_fill[5];
+uniform int u_fill[${N}];
 uniform int u_borderCount;
-uniform int u_borderGamut[5];
-uniform vec4 u_borderColor[5];
+uniform int u_borderGamut[${MAX_BORDERS}];
+uniform vec4 u_borderColor[${MAX_BORDERS}];
 
 const float GAP = 1e-7;
 const float L_MAX = ${f(lMax)};
 
 ${CONVERSIONS[model]}
+${SRGB_ENCODE}
 ${HELPERS}
-${polar || cartesian ? LUT_TEX : ''}
-${polar ? POLAR_STRETCH : ''}
-${cartesian ? RADIAL_STRETCH : ''}
+${LUT_TEX}
+${polar ? POLAR_STRETCH : RADIAL_STRETCH}
 
-void main() {
-  vec2 uv = (gl_FragCoord.xy + vec2(-0.5, 0.5)) / u_res;
-  vec2 g = u_transpose ? uv.yx : uv;
-
-  float comp[3];
-  comp[u_xComp] = mix(u_xMin, u_xMax, g.x);
-  comp[u_yComp] = mix(u_yMin, u_yMax, g.y);
-  comp[u_fixedComp] = u_value;
+void main() {${COMPONENTS}
 ${polar ? `  float nChroma = (u_xComp == 1) ? g.x : g.y;
   float tLight = comp[0] / L_MAX;
   if (u_stretch) {
     comp[1] = nChroma * sampleLUTrow(0, tLight);
   }
-` : ''}${cartesian ? `  float na = comp[1];
+` : `  float na = comp[1];
   float nb = comp[2];
   if (u_stretch) {
     float maxC = sampleLUTwrap(0, hueTurn(na, nb));
     comp[1] = na * maxC;
     comp[2] = nb * maxC;
   }
-` : ''}
+`}
   vec3 lin = toLinearSrgb(comp[0], comp[1], comp[2]);
   vec3 linP3 = ${mul3(SRGB_TO_P3, 'lin')};
 
-  float fld[5];
-  fld[0] = overflow(lin);
-  fld[1] = overflow(linP3);
-  fld[2] = overflow(${mul3(SRGB_TO_A98, 'lin')});
-  fld[3] = overflow(${mul3(SRGB_TO_REC2020, 'lin')});
-  fld[4] = overflow(${mul3(SRGB_TO_PROPHOTO, 'lin')});
+  float fld[${N}];
+${fields.join('\n')}
 
-  float fldPx[5];
-  for (int i = 0; i < 5; i++) {
+  float fldPx[${N}];
+  for (int i = 0; i < ${N}; i++) {
     fldPx[i] = max(length(vec2(dFdx(fld[i]), dFdy(fld[i]))), 1e-7);
   }
 
   bool filled = false;
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < ${N}; i++) {
     if (u_fill[i] == 1 && fld[i] <= GAP) filled = true;
   }
 
@@ -502,7 +477,7 @@ ${polar ? `  float nChroma = (u_xComp == 1) ? g.x : g.y;
     vec3 enc = u_p3Out
       ? srgbEncode(clamp(linP3, 0.0, 1.0))
       : srgbEncode(clamp(lin, 0.0, 1.0));
-    enc = floor(enc * 255.0 + 1e-3) / 255.0;
+    ${QUANTIZE}
     col = vec4(enc, 1.0);
   }
 
@@ -511,13 +486,13 @@ ${polar ? `  bool chromaScreenX = (u_xComp == 1) != u_transpose;
   float lightAxisPx = chromaScreenX ? u_res.y : u_res.x;
   float lightRange = (u_xComp == 0) ? (u_xMax - u_xMin) : (u_yMax - u_yMin);
   float lightAxisPxT = lightAxisPx * L_MAX / max(abs(lightRange), 1e-9);
-` : ''}${cartesian ? `  float ka = (u_xMax - u_xMin) / (u_transpose ? u_res.y : u_res.x);
+` : `  float ka = (u_xMax - u_xMin) / (u_transpose ? u_res.y : u_res.x);
   float kb = (u_yMax - u_yMin) / (u_transpose ? u_res.x : u_res.y);
-` : ''}
-  for (int k = 0; k < 5; k++) {
+`}
+  for (int k = 0; k < ${MAX_BORDERS}; k++) {
     if (k >= u_borderCount) break;
-    if (!filled && !(${insideExpr})) continue;
-    float cov = ${borderCov};
+    if (!filled && fld[u_borderGamut[k]] > GAP) continue;
+    float cov = u_stretch ? ${stretchCov} : ${contourExpr};
     col = blendBorder(col, u_borderColor[k], cov);
   }
 

@@ -44,6 +44,7 @@ export interface GamutLayer {
 }
 
 export interface ChartPaintOptions {
+  /** Must be one of the renderer model's own planes; anything else throws a RangeError */
   plane: ChartPlane
   /** The fixed component, in the model's native scale */
   value: number
@@ -89,8 +90,8 @@ export interface ChartPaintOptions {
    * transparent background). Wide-gamut fills display clamped to the output
    * space; the boundary line marks the true extent.
    *
-   * Preferred over the legacy `show*`/`border*` flags. If omitted, those flags
-   * are mapped onto an equivalent layer list for backward compatibility.
+   * Defaults to an sRGB fill with no borders. An unknown `space`, or more than
+   * five borders, throws a RangeError.
    */
   gamuts?: GamutLayer[]
   /**
@@ -108,14 +109,6 @@ export interface ChartPaintOptions {
   /** Encode output for a display-p3 drawing buffer (wide-gamut displays) */
   p3Output?: boolean
 
-  /** @deprecated Use `gamuts` instead. Also paint the P3 region. */
-  showP3?: boolean
-  /** @deprecated Use `gamuts` instead. Also paint the Rec.2020 region. */
-  showRec2020?: boolean
-  /** @deprecated Use `gamuts` instead. RGBA 0–1 for the sRGB↔P3 boundary line. */
-  borderP3?: BorderRgba
-  /** @deprecated Use `gamuts` instead. RGBA 0–1 for the P3↔Rec2020 (or sRGB↔Rec2020) boundary line. */
-  borderRec2020?: BorderRgba
 }
 
 /** A canvas the renderer can draw on: a DOM canvas, or an OffscreenCanvas in a worker */

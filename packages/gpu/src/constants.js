@@ -1,6 +1,6 @@
 // Numeric constants mirrored from @colordx/core source. The parity test in
-// test/parity.test.mjs asserts these stay byte-identical with the library, so
-// the GPU and CPU pipelines can never silently drift apart.
+// test/parity.test.mjs holds the math built on them to core's output within
+// 1e-9, so the GPU and CPU pipelines can never silently drift apart.
 
 // Default entry count for the chroma stretch LUT builders. The shader reads the
 // length from the array it's given (u_lutN), so any size works; this is just

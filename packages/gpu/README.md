@@ -44,7 +44,7 @@ Each `paint()` is one full-canvas draw — call it as often as you like, every f
 
 ### `createChartRenderer(canvas, options?)`
 
-Creates a WebGL2 renderer on the canvas (an `HTMLCanvasElement`, or an `OffscreenCanvas` in a worker). Returns `null` when WebGL2 is unavailable or the driver rejects the shader (the reason is logged with `console.warn`) — keep a CPU fallback for that case.
+Creates a WebGL2 renderer on the canvas (an `HTMLCanvasElement`, or an `OffscreenCanvas` in a worker). Throws a `RangeError` on an unknown `model`. Returns `null` when WebGL2 is unavailable or the driver rejects the shader (the reason is logged with `console.warn`) — keep a CPU fallback for that case.
 
 > **One-way door:** a canvas that has handed out a WebGL context can never provide a `'2d'` context again. Decide GPU vs CPU per canvas *before* the first paint.
 
@@ -55,7 +55,7 @@ Creates a WebGL2 renderer on the canvas (an `HTMLCanvasElement`, or an `Offscree
 
 ### `renderer.paint(opts)`
 
-Renders one gamut slice. Returns `false` while the WebGL context is lost. On restore the renderer re-initializes and repaints the last frame it was asked for, so a picker that only paints on input does not stay blank.
+Renders one gamut slice. Throws a `RangeError` on a `plane` the renderer's model does not have, an unknown gamut `space`, or more than five borders. Returns `false` while the WebGL context is lost. On restore the renderer re-initializes and repaints the last frame it was asked for, so a picker that only paints on input does not stay blank.
 
 | Option | Description |
 |---|---|
@@ -87,7 +87,7 @@ gamuts: [
 - A border whose gamut reaches **beyond the fill** (the `rec2020` line above, over an `a98` fill) is still drawn there — as the inner half of the line over the transparent background — so you can outline a wider gamut without filling it.
 - Wide-gamut fills display **clamped** to the output space (sRGB, or P3 with `p3Output`); the boundary line still marks the true extent.
 
-This is one renderer for several pickers — an OKLCH picker overlays `srgb`/`p3`/`rec2020`; a wide-gamut picker shows a single working gamut like `a98` over an sRGB reference. The legacy `showP3` / `showRec2020` / `borderP3` / `borderRec2020` flags still work (mapped onto equivalent layers) but are deprecated in favour of `gamuts`.
+This is one renderer for several pickers — an OKLCH picker overlays `srgb`/`p3`/`rec2020`; a wide-gamut picker shows a single working gamut like `a98` over an sRGB reference. Omit `gamuts` for a plain sRGB fill.
 
 #### `chromaLUT` — per-row chroma stretch
 

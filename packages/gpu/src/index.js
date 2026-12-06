@@ -1,12 +1,9 @@
-import { buildFragment, CYLINDER_MODELS, GAMUT_MODELS, VERTEX } from './glsl.js'
+import { buildFragment, VERTEX } from './glsl.js'
 import { resolveLayers } from './layers.js'
 import { maxChromaLUT, maxChromaRadialLUT } from './math.js'
+import { GAMUTS, getModel, getPlane } from './spaces.js'
 
 export * as math from './math.js'
-
-// Shader gamut index → space name (inverse of layers.GAMUT_INDEX), for building
-// per-border position LUTs from the resolved borderGamut indices.
-const GAMUT_NAME = ['srgb', 'p3', 'a98', 'rec2020', 'prophoto']
 
 /**
  * Create a WebGL2 chart renderer on the given canvas. Returns null when
@@ -15,26 +12,6 @@ const GAMUT_NAME = ['srgb', 'p3', 'a98', 'rec2020', 'prophoto']
  * The canvas becomes a WebGL canvas: it can no longer hand out a '2d'
  * context, so decide GPU vs CPU before the first paint.
  */
-const MODELS = new Set([...GAMUT_MODELS, ...CYLINDER_MODELS])
-
-// Which component slot each screen axis carries, per plane. Slots are positional
-// — polar models read them as L/C/H, Cartesian models as L/a/b, the cylinder
-// models (okhsl/okhsv) as H/S/L or H/S/V — so one table serves all. Polar planes
-// keep their historical pixel mapping exactly.
-const PLANE_COMPS = {
-  cl: { x: 0, y: 1, fixed: 2 },
-  ch: { x: 2, y: 1, fixed: 0 },
-  lh: { x: 2, y: 0, fixed: 1 },
-  ab: { x: 1, y: 2, fixed: 0 },
-  la: { x: 0, y: 1, fixed: 2 },
-  lb: { x: 0, y: 2, fixed: 1 },
-  sl: { x: 1, y: 2, fixed: 0 },
-  sv: { x: 1, y: 2, fixed: 0 },
-  hs: { x: 0, y: 1, fixed: 2 },
-  hl: { x: 0, y: 2, fixed: 1 },
-  hv: { x: 0, y: 2, fixed: 1 },
-}
-
 // Context attributes the renderer's output depends on. Callers may extend or
 // override them via options.contextAttributes (e.g. preserveDrawingBuffer for
 // toDataURL/readback after the frame, desynchronized for low-latency pickers).
@@ -46,14 +23,14 @@ const CONTEXT_ATTRIBUTES = {
   stencil: false,
 }
 
-// Capabilities that would clip, discard or alter the single full-canvas draw.
 const STATE_OFF = ['BLEND', 'CULL_FACE', 'DEPTH_TEST', 'DITHER', 'RASTERIZER_DISCARD', 'SCISSOR_TEST', 'STENCIL_TEST']
 
 export function createChartRenderer(canvas, options = {}) {
-  const model = MODELS.has(options.model) ? options.model : 'oklch'
-  const polar = model === 'oklch' || model === 'lch'
-  const cartesian = model === 'oklab' || model === 'lab'
-  const cylinder = CYLINDER_MODELS.includes(model)
+  const model = options.model ?? 'oklch'
+  const { family } = getModel(model)
+  const polar = family === 'polar'
+  const cartesian = family === 'cartesian'
+  const cylinder = family === 'cylinder'
   const gl = canvas.getContext('webgl2', { ...CONTEXT_ATTRIBUTES, ...options.contextAttributes })
   if (!gl || gl.isContextLost()) return null
 
@@ -64,9 +41,6 @@ export function createChartRenderer(canvas, options = {}) {
   let destroyed = false
   let lastOpts = null
 
-  // Everything here is context state, so it runs again on every restore: a
-  // restored context comes back with no program and no texture. Throws when
-  // the driver rejects the shader; tryInit() turns that into a clean failure.
   function init() {
     const compile = (type, src) => {
       const s = gl.createShader(type)
@@ -113,11 +87,6 @@ export function createChartRenderer(canvas, options = {}) {
     if (!cylinder) initLutTex()
   }
 
-  // A driver that rejects the shader is the same situation as no WebGL2: the
-  // GPU path is unusable and the caller should fall back. Leave the renderer
-  // with no program (paint() then reports false) instead of throwing — on
-  // creation that would break the "returns null" contract, on restore it would
-  // escape an event handler.
   function tryInit() {
     program = null
     uniforms = null
@@ -174,8 +143,6 @@ export function createChartRenderer(canvas, options = {}) {
     e.preventDefault()
     contextLost = true
   }
-  // A restored context comes back blank, and a caller that only paints on
-  // input would leave it that way — so put the last frame back.
   const onRestored = () => {
     contextLost = false
     if (tryInit() && lastOpts) renderer.paint(lastOpts)
@@ -205,13 +172,11 @@ export function createChartRenderer(canvas, options = {}) {
     },
     paint(opts) {
       if (destroyed) return false
-      // remembered even while the context is lost, so the restore shows it
+      const comps = getPlane(model, opts.plane)
+      const layers = cylinder ? null : resolveLayers(opts)
       lastOpts = opts
       if (contextLost || !program) return false
 
-      // Encode for P3 only if the drawing buffer really became display-p3:
-      // where the attribute is missing or the value is not accepted the buffer
-      // stays sRGB, and P3-encoded values in it would come out desaturated.
       if ('drawingBufferColorSpace' in gl) {
         try {
           gl.drawingBufferColorSpace = opts.p3Output ? 'display-p3' : 'srgb'
@@ -221,10 +186,6 @@ export function createChartRenderer(canvas, options = {}) {
       }
       const p3Out = !!opts.p3Output && gl.drawingBufferColorSpace === 'display-p3'
 
-      // The context is exposed (renderer.gl) and may be shared, so set every
-      // piece of state the frame depends on instead of trusting what the last
-      // user left. Dithering is on by default and driver-dependent; off keeps
-      // the float → 8-bit conversion deterministic.
       for (const cap of STATE_OFF) gl.disable(gl[cap])
       gl.colorMask(true, true, true, true)
       gl.bindVertexArray(null)
@@ -241,7 +202,6 @@ export function createChartRenderer(canvas, options = {}) {
       gl.clear(gl.COLOR_BUFFER_BIT)
       gl.uniform2f(uniforms.u_res, width, height)
 
-      const comps = PLANE_COMPS[opts.plane] ?? (cylinder ? PLANE_COMPS.sl : PLANE_COMPS.cl)
       gl.uniform1i(uniforms.u_xComp, comps.x)
       gl.uniform1i(uniforms.u_yComp, comps.y)
       gl.uniform1i(uniforms.u_fixedComp, comps.fixed)
@@ -262,7 +222,7 @@ export function createChartRenderer(canvas, options = {}) {
 
       gl.uniform1f(uniforms.u_borderWidth, opts.borderWidth ?? 1)
 
-      const { fill, borderGamut, borderColor, borderCount } = resolveLayers(opts)
+      const { fill, borderGamut, borderColor, borderCount } = layers
 
       // Chroma stretch: polar 'cl' per lightness row (chromaLUT), Cartesian 'ab'
       // radially per hue angle (radialLUT); other planes have no stretch axis and
@@ -285,7 +245,7 @@ export function createChartRenderer(canvas, options = {}) {
           const data = new Float32Array(n * rows)
           data.set(fillLUT, 0)
           for (let k = 0; k < borderCount; k++) {
-            const pos = borderPosLUT(opts.value, GAMUT_NAME[borderGamut[k]], fillLUT, buildEdge)
+            const pos = borderPosLUT(opts.value, GAMUTS[borderGamut[k]].name, fillLUT, buildEdge)
             data.set(pos, (k + 1) * n)
           }
           gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)

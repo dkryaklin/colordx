@@ -89,6 +89,29 @@ test('the last frame is back on the canvas after a context restore', async () =>
   )
 })
 
+test('paint() throws on a plane the model does not have, and on an unknown gamut', async () => {
+  const r = await inPage(() => {
+    const message = fn => {
+      try {
+        fn()
+        return null
+      } catch (e) {
+        return e.message
+      }
+    }
+    const renderer = createRenderer()
+    const before = paintAndRead(renderer, PAINT)
+    const wrongPlane = message(() => renderer.paint({ ...PAINT, plane: 'ab' }))
+    const noPlane = message(() => renderer.paint({ ...PAINT, plane: undefined }))
+    const wrongGamut = message(() => renderer.paint({ ...PAINT, gamuts: [{ space: 'cmyk', fill: true }] }))
+    return { wrongPlane, noPlane, wrongGamut, differing: diffPixels(before, readPixels(renderer.gl)) }
+  })
+  assert.match(r.wrongPlane, /unknown plane "ab" for model "oklch"/)
+  assert.match(r.noPlane, /unknown plane "undefined"/)
+  assert.match(r.wrongGamut, /unknown gamut "cmyk"/)
+  assert.equal(r.differing, 0, 'a rejected paint must leave the previous frame alone')
+})
+
 const createWithRejectedShader = () =>
   inPage(() => {
     const canvas = makeCanvas()
