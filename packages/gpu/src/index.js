@@ -46,6 +46,9 @@ const CONTEXT_ATTRIBUTES = {
   stencil: false,
 }
 
+// Capabilities that would clip, discard or alter the single full-canvas draw.
+const STATE_OFF = ['BLEND', 'CULL_FACE', 'DEPTH_TEST', 'DITHER', 'RASTERIZER_DISCARD', 'SCISSOR_TEST', 'STENCIL_TEST']
+
 export function createChartRenderer(canvas, options = {}) {
   const model = MODELS.has(options.model) ? options.model : 'oklch'
   const polar = model === 'oklch' || model === 'lch'
@@ -56,16 +59,15 @@ export function createChartRenderer(canvas, options = {}) {
 
   let program = null
   let uniforms = null
+  let lutTex = null
   let contextLost = false
   let destroyed = false
+  let lastOpts = null
 
   // Everything here is context state, so it runs again on every restore: a
-  // restored context comes back with default state (dither on, no program).
+  // restored context comes back with no program and no texture. Throws when
+  // the driver rejects the shader; tryInit() turns that into a clean failure.
   function init() {
-    // dithering is on by default and driver-dependent; disable it so the
-    // float → 8-bit conversion is deterministic everywhere
-    gl.disable(gl.DITHER)
-
     const compile = (type, src) => {
       const s = gl.createShader(type)
       gl.shaderSource(s, src)
@@ -78,18 +80,26 @@ export function createChartRenderer(canvas, options = {}) {
       return s
     }
     const vs = compile(gl.VERTEX_SHADER, VERTEX)
-    const fs = compile(gl.FRAGMENT_SHADER, buildFragment(model))
-    program = gl.createProgram()
-    gl.attachShader(program, vs)
-    gl.attachShader(program, fs)
-    gl.linkProgram(program)
+    let fs
+    try {
+      fs = compile(gl.FRAGMENT_SHADER, buildFragment(model))
+    } catch (e) {
+      gl.deleteShader(vs)
+      throw e
+    }
+    const linked = gl.createProgram()
+    gl.attachShader(linked, vs)
+    gl.attachShader(linked, fs)
+    gl.linkProgram(linked)
     // the linked program owns its binary; the shader objects can go now
     gl.deleteShader(vs)
     gl.deleteShader(fs)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      throw new Error('[@colordx/gpu] link: ' + gl.getProgramInfoLog(program))
+    if (!gl.getProgramParameter(linked, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(linked)
+      gl.deleteProgram(linked)
+      throw new Error('[@colordx/gpu] link: ' + log)
     }
-    gl.useProgram(program)
+    program = linked
     uniforms = {}
     for (const name of [
       'u_res', 'u_xComp', 'u_yComp', 'u_fixedComp', 'u_transpose', 'u_value',
@@ -103,10 +113,27 @@ export function createChartRenderer(canvas, options = {}) {
     if (!cylinder) initLutTex()
   }
 
+  // A driver that rejects the shader is the same situation as no WebGL2: the
+  // GPU path is unusable and the caller should fall back. Leave the renderer
+  // with no program (paint() then reports false) instead of throwing — on
+  // creation that would break the "returns null" contract, on restore it would
+  // escape an event handler.
+  function tryInit() {
+    program = null
+    uniforms = null
+    lutTex = null
+    try {
+      init()
+      return true
+    } catch (e) {
+      console.warn(e.message)
+      return false
+    }
+  }
+
   // One R32F texture holds every stretch LUT (row 0 = fill stretch, rows 1.. =
   // per-border position LUTs). NEAREST sampled; the shader does its own linear
   // interpolation, so no float-filtering extension is needed.
-  let lutTex = null
   function initLutTex() {
     lutTex = gl.createTexture()
     gl.activeTexture(gl.TEXTURE0)
@@ -147,15 +174,17 @@ export function createChartRenderer(canvas, options = {}) {
     e.preventDefault()
     contextLost = true
   }
+  // A restored context comes back blank, and a caller that only paints on
+  // input would leave it that way — so put the last frame back.
   const onRestored = () => {
     contextLost = false
-    init()
+    if (tryInit() && lastOpts) renderer.paint(lastOpts)
   }
+  if (!tryInit()) return null
   canvas.addEventListener('webglcontextlost', onLost)
   canvas.addEventListener('webglcontextrestored', onRestored)
-  init()
 
-  return {
+  const renderer = {
     canvas,
     gl,
     destroy() {
@@ -168,14 +197,21 @@ export function createChartRenderer(canvas, options = {}) {
       canvas.removeEventListener('webglcontextlost', onLost)
       canvas.removeEventListener('webglcontextrestored', onRestored)
       posLutCache.clear()
+      lastOpts = null
       gl.deleteProgram(program)
       gl.deleteTexture(lutTex)
       program = null
       lutTex = null
     },
     paint(opts) {
-      if (destroyed || contextLost || !program) return false
+      if (destroyed) return false
+      // remembered even while the context is lost, so the restore shows it
+      lastOpts = opts
+      if (contextLost || !program) return false
 
+      // Encode for P3 only if the drawing buffer really became display-p3:
+      // where the attribute is missing or the value is not accepted the buffer
+      // stays sRGB, and P3-encoded values in it would come out desaturated.
       if ('drawingBufferColorSpace' in gl) {
         try {
           gl.drawingBufferColorSpace = opts.p3Output ? 'display-p3' : 'srgb'
@@ -183,11 +219,27 @@ export function createChartRenderer(canvas, options = {}) {
           // browser without display-p3 WebGL support: stay in sRGB
         }
       }
+      const p3Out = !!opts.p3Output && gl.drawingBufferColorSpace === 'display-p3'
 
-      gl.viewport(0, 0, canvas.width, canvas.height)
+      // The context is exposed (renderer.gl) and may be shared, so set every
+      // piece of state the frame depends on instead of trusting what the last
+      // user left. Dithering is on by default and driver-dependent; off keeps
+      // the float → 8-bit conversion deterministic.
+      for (const cap of STATE_OFF) gl.disable(gl[cap])
+      gl.colorMask(true, true, true, true)
+      gl.bindVertexArray(null)
+      gl.useProgram(program)
+      if (lutTex) {
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D, lutTex)
+      }
+
+      const width = gl.drawingBufferWidth
+      const height = gl.drawingBufferHeight
+      gl.viewport(0, 0, width, height)
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT)
-      gl.uniform2f(uniforms.u_res, canvas.width, canvas.height)
+      gl.uniform2f(uniforms.u_res, width, height)
 
       const comps = PLANE_COMPS[opts.plane] ?? (cylinder ? PLANE_COMPS.sl : PLANE_COMPS.cl)
       gl.uniform1i(uniforms.u_xComp, comps.x)
@@ -199,7 +251,7 @@ export function createChartRenderer(canvas, options = {}) {
       gl.uniform1f(uniforms.u_xMax, opts.xMax)
       gl.uniform1f(uniforms.u_yMin, opts.yMin ?? 0)
       gl.uniform1f(uniforms.u_yMax, opts.yMax)
-      gl.uniform1i(uniforms.u_p3Out, opts.p3Output ? 1 : 0)
+      gl.uniform1i(uniforms.u_p3Out, p3Out ? 1 : 0)
 
       // Okhsl / Okhsv: the sRGB gamut is the whole plane, so there are no layers,
       // borders or stretch LUTs to set up — the conversion is the whole frame.
@@ -236,8 +288,6 @@ export function createChartRenderer(canvas, options = {}) {
             const pos = borderPosLUT(opts.value, GAMUT_NAME[borderGamut[k]], fillLUT, buildEdge)
             data.set(pos, (k + 1) * n)
           }
-          gl.activeTexture(gl.TEXTURE0)
-          gl.bindTexture(gl.TEXTURE_2D, lutTex)
           gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, n, rows, 0, gl.RED, gl.FLOAT, data)
           gl.uniform1i(uniforms.u_lutTex, 0)
@@ -253,4 +303,5 @@ export function createChartRenderer(canvas, options = {}) {
       return true
     },
   }
+  return renderer
 }

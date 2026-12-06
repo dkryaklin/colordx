@@ -131,7 +131,10 @@ export interface ChartRenderer {
    * can be created on the same canvas afterwards.
    */
   destroy(): void
-  /** Render a slice; returns false while the WebGL context is lost */
+  /**
+   * Render a slice; returns false while the WebGL context is lost. On restore the
+   * renderer repaints the last frame it was asked for.
+   */
   paint(opts: ChartPaintOptions): boolean
 }
 
@@ -158,7 +161,7 @@ export interface ChartRendererOptions {
 
 /**
  * Create a WebGL2 chart renderer on the canvas, or null when WebGL2 is
- * unavailable. Note: the canvas can no longer provide a '2d' context after
+ * unavailable or the driver rejects the shader. Note: the canvas can no longer provide a '2d' context after
  * this succeeds — decide GPU vs CPU before the first paint.
  */
 export function createChartRenderer(

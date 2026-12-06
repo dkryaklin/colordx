@@ -44,7 +44,7 @@ Each `paint()` is one full-canvas draw — call it as often as you like, every f
 
 ### `createChartRenderer(canvas, options?)`
 
-Creates a WebGL2 renderer on the canvas (an `HTMLCanvasElement`, or an `OffscreenCanvas` in a worker). Returns `null` when WebGL2 is unavailable — keep a CPU fallback for that case.
+Creates a WebGL2 renderer on the canvas (an `HTMLCanvasElement`, or an `OffscreenCanvas` in a worker). Returns `null` when WebGL2 is unavailable or the driver rejects the shader (the reason is logged with `console.warn`) — keep a CPU fallback for that case.
 
 > **One-way door:** a canvas that has handed out a WebGL context can never provide a `'2d'` context again. Decide GPU vs CPU per canvas *before* the first paint.
 
@@ -55,7 +55,7 @@ Creates a WebGL2 renderer on the canvas (an `HTMLCanvasElement`, or an `Offscree
 
 ### `renderer.paint(opts)`
 
-Renders one gamut slice. Returns `false` while the WebGL context is lost (it re-initializes automatically on restore).
+Renders one gamut slice. Returns `false` while the WebGL context is lost. On restore the renderer re-initializes and repaints the last frame it was asked for, so a picker that only paints on input does not stay blank.
 
 | Option | Description |
 |---|---|
@@ -145,7 +145,7 @@ Releases the program and texture and makes the renderer inert. It deliberately d
 
 ### `renderer.canvas` · `renderer.gl`
 
-The canvas the renderer owns and its WebGL2 context, exposed for readback, context sharing, or benchmarking.
+The canvas the renderer owns and its WebGL2 context, exposed for readback, context sharing, or benchmarking. `paint()` sets all the state it needs (program, texture unit 0, blend / scissor / cull / depth / stencil off, color mask on, no vertex array) and does not put yours back — rebind your own state after it. It draws into whatever framebuffer is bound.
 
 ### `math`
 

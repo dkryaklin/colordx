@@ -30,7 +30,8 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node --test 'test/*.test.mjs'"
+    "test": "node --test 'test/*.test.mjs'",
+    "test:browser": "node --test --test-timeout=20000 'test/browser/*.test.mjs'"
   },
   "keywords": [
     "color",
@@ -51,6 +52,7 @@
     "colordx"
   ],
   "devDependencies": {
-    "@colordx/core": "workspace:^"
+    "@colordx/core": "workspace:^",
+    "playwright-core": "^1.65.2"
   }
 }
