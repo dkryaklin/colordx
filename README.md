@@ -12,7 +12,7 @@ Color tools built on OKLCH: a library, its GPU twin, and the site that shows bot
 | The same color math in WebGL shaders | [`packages/gpu`](packages/gpu) | `npm i @colordx/gpu` |
 | To try it in the browser | [`apps/playground`](apps/playground) | [colordx.dev](https://colordx.dev) |
 
-Each package's README has its full docs.
+Each package's README has its docs or links to them.
 
 ## Repo layout
 

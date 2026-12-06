@@ -1,12 +1,13 @@
 /**
- * Runs the README's code examples. Every top-level `expr; // <value>` line in a ```ts block is
- * evaluated and compared with the value in its comment, so an example cannot drift from the code.
+ * Runs the code examples in the README and in docs/*.md. Every top-level `expr; // <value>` line
+ * in a ```ts block is evaluated and compared with the value in its comment, so an example cannot
+ * drift from the code.
  *
  * - Each block runs in its own scope, with every export of core, fn, tinycolor and all plugins in
  *   scope and every plugin extended. `import` and `extend()` lines are skipped.
  * - Top-level `const` / `let` lines run, so later lines can use them. Indented lines (loop bodies,
  *   multi-line functions) do not.
- * - A line starting with `.` runs on `colordx('#ff0000')`, the README's running example.
+ * - A line starting with `.` runs on `colordx('#ff0000')`, the docs' running example.
  * - The comment must start with a literal: a string, number, boolean, `null`, `undefined`, an
  *   object or array literal, a `#hex` or a `[#hex, …]` list. Anything else (`// → Colordx at the
  *   sRGB boundary`, `// ~1`) is prose and is not checked.
@@ -41,6 +42,7 @@ interface Check {
 }
 
 interface Block {
+  file: string;
   line: number;
   statements: string[];
   checks: Check[];
@@ -49,14 +51,21 @@ interface Block {
 const LITERAL =
   /^(\[\s*#[0-9a-f]+(?:\s*,\s*#[0-9a-f]+)*\s*\]|#[0-9a-f]+|'[^']*'|-?\d[\d.e+-]*(?=[\s,]|$)|true|false|null|undefined|\{.*?\}(?=\s|$)|\[.*?\](?=\s|$))/i;
 
-const parseReadme = (): Block[] => {
-  const lines = readFileSync(new URL('../README.md', import.meta.url), 'utf8').split('\n');
+const DOCS = [
+  'README.md',
+  ...readdirSync(new URL('../docs/', import.meta.url))
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => `docs/${f}`),
+];
+
+const parseDoc = (file: string): Block[] => {
+  const lines = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').split('\n');
   const blocks: Block[] = [];
   let block: Block | null = null;
   lines.forEach((text, i) => {
     if (text.startsWith('```')) {
       if (block) blocks.push(block);
-      block = text === '```ts' ? { line: i + 1, statements: [], checks: [] } : null;
+      block = text === '```ts' ? { file, line: i + 1, statements: [], checks: [] } : null;
       return;
     }
     if (!block || /^\s/.test(text) || /^(import|extend\(|for |\}|\/\/)/.test(text)) return;
@@ -96,7 +105,7 @@ const evalLiteral = (expected: string): unknown => new Function(`return (${expec
 
 const decimals = (n: string) => (n.split('.')[1] ?? '').replace(/e.*$/i, '').length;
 
-// Normalizes an actual value to what the README comment prints.
+// Normalizes an actual value to what the doc comment prints.
 const present = (actual: unknown): unknown =>
   actual instanceof Colordx ? actual.toHex() : Array.isArray(actual) ? actual.map(present) : actual;
 
@@ -134,17 +143,17 @@ const isValueLiteral = (expected: string) => {
   }
 };
 
-const blocks = parseReadme()
+const blocks = DOCS.flatMap(parseDoc)
   .map((b) => ({ ...b, checks: b.checks.filter((c) => isValueLiteral(c.expected)) }))
   .filter((b) => b.checks.length > 0);
 
-describe('README examples', () => {
+describe('doc examples', () => {
   it('finds the examples', () => {
-    expect(blocks.reduce((n, b) => n + b.checks.length, 0)).toBeGreaterThan(180);
+    expect(blocks.reduce((n, b) => n + b.checks.length, 0)).toBeGreaterThan(215);
   });
 
   for (const block of blocks) {
-    describe(`block at README.md:${block.line}`, () => {
+    describe(`block at ${block.file}:${block.line}`, () => {
       let results: ReturnType<typeof runBlock> | undefined;
       let blockError: unknown;
       try {
@@ -153,7 +162,7 @@ describe('README examples', () => {
         blockError = e;
       }
       block.checks.forEach((check, i) => {
-        it(`README.md:${check.line} ${check.source} → ${check.expected}`, () => {
+        it(`${block.file}:${check.line} ${check.source} → ${check.expected}`, () => {
           if (blockError) throw blockError;
           const { value, error } = results![i];
           if (error) throw error;
