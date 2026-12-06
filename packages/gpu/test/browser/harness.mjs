@@ -43,6 +43,7 @@ async function installHelpers() {
   const loseExt = new WeakMap()
 
   Object.assign(window, {
+    glsl: gpu.glsl,
     math: gpu.math,
     createChartRenderer: gpu.createChartRenderer,
     PAINT: { plane: 'cl', value: 150, xMax: 1, yMax: 0.37, gamuts: [{ space: 'srgb', fill: true }] },
@@ -79,6 +80,29 @@ async function installHelpers() {
       let n = 0
       for (let i = 3; i < px.length; i += 4) if (px[i] !== 0) n++
       return n
+    },
+    runFragment(fragment, width, height) {
+      const gl = makeCanvas(width, height).getContext('webgl2', { antialias: false })
+      const compile = (type, src) => {
+        const shader = gl.createShader(type)
+        gl.shaderSource(shader, src)
+        gl.compileShader(shader)
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader))
+        return shader
+      }
+      const vertex = `#version 300 es
+void main() {
+  gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
+}`
+      const program = gl.createProgram()
+      gl.attachShader(program, compile(gl.VERTEX_SHADER, vertex))
+      gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragment))
+      gl.linkProgram(program)
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program))
+      gl.useProgram(program)
+      gl.disable(gl.DITHER)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      return Array.from(readPixels(gl))
     },
     drainErrors(gl) {
       while (gl.getError() !== 0);

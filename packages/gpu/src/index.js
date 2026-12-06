@@ -3,6 +3,7 @@ import { resolveLayers } from './layers.js'
 import { maxChromaLUT, maxChromaRadialLUT } from './math.js'
 import { GAMUTS, getModel, getPlane } from './spaces.js'
 
+export * as glsl from './chunks.js'
 export * as math from './math.js'
 
 /**

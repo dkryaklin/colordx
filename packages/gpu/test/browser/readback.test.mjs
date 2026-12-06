@@ -214,29 +214,29 @@ for (const c of CASES) {
 
 const MUTATIONS = [
   {
-    name: 'sin and cos swapped in the oklch wrapper',
-    file: 'glsl.js',
-    from: 'return oklabToLinearSrgb(l, c * cos(hr), c * sin(hr));',
-    to: 'return oklabToLinearSrgb(l, c * sin(hr), c * cos(hr));',
+    name: 'sin and cos swapped in the polar wrapper',
+    file: 'chunks.js',
+    from: '(l, c * cos(hr), c * sin(hr));',
+    to: '(l, c * sin(hr), c * cos(hr));',
     caughtBy: 'oklch cl, hue 30',
   },
   {
     name: 'a flipped sign in the Lab formula',
-    file: 'glsl.js',
+    file: 'chunks.js',
     from: 'float fz = fy - b / 200.0;',
     to: 'float fz = fy + b / 200.0;',
     caughtBy: 'lab ab, L 60',
   },
   {
     name: 'the wrong toe constant in Okhsl / Okhsv',
-    file: 'glsl.js',
+    file: 'chunks.js',
     from: 'return (x * x + K1 * x) / (K3 * (x + K2));',
     to: 'return (x * x + K2 * x) / (K3 * (x + K2));',
     caughtBy: 'okhsl sl, hue 210',
   },
   {
     name: 'a wrong factor in the Okhsl mid chroma',
-    file: 'glsl.js',
+    file: 'chunks.js',
     from: 'float C_mid = 0.9 * k *',
     to: 'float C_mid = 0.8 * k *',
     caughtBy: 'okhsl hs, L 50',

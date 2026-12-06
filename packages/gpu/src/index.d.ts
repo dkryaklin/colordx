@@ -162,4 +162,5 @@ export function createChartRenderer(
   options?: ChartRendererOptions
 ): ChartRenderer | null
 
+export * as glsl from './chunks.js'
 export * as math from './math.js'

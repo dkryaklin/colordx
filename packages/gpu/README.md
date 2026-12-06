@@ -166,6 +166,42 @@ math.srgbLinearToP3Linear(0.9, 0.2, 0.1);  // also ...Rec2020Linear, ...A98Linea
 
 The chroma helpers accept any of the four model names (a Cartesian name means its polar twin) and throw on an unknown model or gamut or a non-finite lightness/hue, rather than returning a plausible-looking wrong answer.
 
+## GLSL chunks
+
+The shader math is exported as GLSL source, for use in your own WebGL2 shaders — three.js, regl, a hand-written program. These are the same strings the chart renderer is built from, checked on a real GPU against `math` and `@colordx/core`.
+
+```js
+import { glsl } from '@colordx/gpu';
+
+const fragment = `#version 300 es
+precision highp float;
+${glsl.oklchToLinearSrgb}
+${glsl.srgbFromLinear}
+
+out vec4 color;
+void main() {
+  vec3 lin = oklchToLinearSrgb(0.7, 0.15, 264.0);
+  color = vec4(srgbFromLinear(clamp(lin, 0.0, 1.0)), 1.0);
+}`;
+```
+
+Each chunk defines the GLSL function of the same name, with the same arguments and scales as its `math` twin, and brings the functions it calls with it. Include guards (`#ifndef COLORDX_…`) make any combination safe in one shader, in any order, even repeated.
+
+| Chunk | GLSL signature |
+|---|---|
+| `oklabToLinearSrgb` | `vec3 (float L, float a, float b)` |
+| `oklchToLinearSrgb` | `vec3 (float l, float c, float h)` — `h` in degrees |
+| `labToLinearSrgb` | `vec3 (float L, float a, float b)` — CIE Lab, D50 |
+| `lchToLinearSrgb` | `vec3 (float l, float c, float h)` — CIE LCH, D50 |
+| `okhslToLinearSrgb` | `vec3 (float h, float s, float l)` — `s`, `l` in 0–100 |
+| `okhsvToLinearSrgb` | `vec3 (float h, float s, float v)` — `s`, `v` in 0–100 |
+| `srgbLinearToP3Linear`, `…ToA98Linear`, `…ToRec2020Linear`, `…ToProphotoLinear` | `vec3 (vec3 c)` |
+| `srgbFromLinear` | `vec3 (vec3 c)` — sRGB / Display-P3 transfer, sign-preserving |
+| `gamutOverflow` | `float (vec3 c)` — how far the worst channel is outside 0..1 |
+| `inGamut` | `bool (vec3 c)` |
+
+All conversions return unclamped linear sRGB; convert to another gamut's linear RGB with the matrix chunks, test it with `inGamut`, and clamp before encoding. The Okhsl / Okhsv chunks also define Ottosson's helpers (`toe`, `toeInv`, `computeMaxSaturation`, `findCusp`, `findGamutIntersection`, `findCs`) and the constants `K1`, `K2`, `K3` at global scope, so avoid those names in your own shader.
+
 ## Browser support
 
 WebGL2 — all evergreen browsers. `display-p3` output additionally needs Chrome 104+ / Safari 16.4+; elsewhere wide-gamut colors are clipped to sRGB for display. `createChartRenderer` returns `null` rather than throwing when unsupported.
