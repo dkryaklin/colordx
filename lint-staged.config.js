@@ -7,4 +7,8 @@ export default {
     `prettier --write ${quote(files)}`,
     `pnpm --filter @colordx/core exec eslint --fix ${quote(files)}`,
   ],
+  'packages/cli/{src,tests}/**/*.ts': (files) => [
+    `prettier --write ${quote(files)}`,
+    `pnpm --filter @colordx/cli exec eslint --fix ${quote(files)}`,
+  ],
 };

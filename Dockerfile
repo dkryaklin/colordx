@@ -9,6 +9,7 @@ RUN npm install -g pnpm@${PNPM_VERSION}
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/core/package.json ./packages/core/
 COPY packages/gpu/package.json ./packages/gpu/
+COPY packages/cli/package.json ./packages/cli/
 COPY apps/playground/package.json ./apps/playground/
 RUN pnpm install --frozen-lockfile --filter colordx-playground...
 COPY packages/core ./packages/core

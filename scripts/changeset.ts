@@ -17,6 +17,7 @@ const VALID_BUMPS = new Set(['major', 'minor', 'patch']);
 const PACKAGES: Record<string, string[]> = {
   core: ['src', 'package.json', 'README.md', 'LICENSE', 'tsup.config.ts'],
   gpu: ['src', 'package.json', 'README.md', 'LICENSE'],
+  cli: ['src', 'package.json', 'README.md', 'LICENSE', 'tsup.config.ts'],
 };
 
 // Caller picks the package and the bump.

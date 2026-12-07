@@ -1,0 +1,70 @@
+{
+  "name": "@colordx/cli",
+  "version": "0.1.0",
+  "description": "colordx on the command line: convert, adjust, mix, map gamuts, check contrast and generate palettes, one command per @colordx/core method",
+  "author": "Dmitrii Kriaklin",
+  "license": "MIT",
+  "homepage": "https://colordx.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dkryaklin/colordx.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/dkryaklin/colordx/issues"
+  },
+  "keywords": [
+    "color",
+    "colour",
+    "cli",
+    "oklch",
+    "oklab",
+    "display-p3",
+    "wide-gamut",
+    "gamut",
+    "contrast",
+    "wcag",
+    "apca",
+    "palette",
+    "convert",
+    "colordx"
+  ],
+  "type": "module",
+  "bin": {
+    "colordx": "./dist/bin.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "tsup && vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "tsup && vitest run --coverage --coverage.include=src",
+    "lint": "eslint src tests",
+    "format": "prettier --write \"{src,tests}/**/*.ts\"",
+    "format:check": "prettier --check \"{src,tests}/**/*.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@colordx/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@vitest/coverage-v8": "^4.1.11",
+    "eslint": "^9.39.0",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.8.1",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.57.1",
+    "vitest": "^4.1.0"
+  }
+}

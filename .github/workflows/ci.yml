@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   ci:
-    name: Typecheck / Lint / Build / Test
+    name: Build / Typecheck / Lint / Test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,9 +30,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Packages first: the cli is typed against core's build, and gpu's parity tests import it.
+      - run: pnpm build:packages
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
-      # Packages first: gpu's parity tests import core's build.
-      - run: pnpm build:packages
       - run: pnpm test

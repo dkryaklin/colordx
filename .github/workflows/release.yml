@@ -10,6 +10,7 @@ on:
         options:
           - core
           - gpu
+          - cli
       bump:
         description: 'Version bump'
         required: true
@@ -53,7 +54,7 @@ jobs:
         run: npm install -g npm@latest
 
       - run: pnpm install --frozen-lockfile
-      # Every package, dependencies first: gpu's parity tests import core's build.
+      # Every package, dependencies first: gpu's parity tests and the cli import core's build.
       - run: pnpm build:packages
       - run: pnpm --filter "${PACKAGE_NAME}" test
       - run: pnpm exec publint

@@ -33,9 +33,8 @@ It parses the color strings browsers parse, converts between them, and manipulat
 |---|---|---|
 | [`@colordx/core`](packages/core) | The color library: parse, convert, manipulate, check contrast, map gamuts | `npm i @colordx/core` |
 | [`@colordx/gpu`](packages/gpu) | The same color math as generated GLSL, plus a WebGL2 renderer for gamut slices and picker planes. [Parity tests](packages/gpu/test/parity.test.mjs) hold it to core's numbers | `npm i @colordx/gpu` |
+| [`@colordx/cli`](packages/cli) | The library on the command line, one command per method: `colordx convert '#3b82f6' --to oklch` | `npx @colordx/cli` |
 | [`apps/playground`](apps/playground) | The site where you can try all of it in the browser | [colordx.dev](https://colordx.dev) |
-
-Also: [`@colordx/cli`](https://github.com/dkryaklin/colordx-a11y), color accessibility on the command line, with a skill for coding agents (separate repo for now).
 
 ## Install
 
@@ -94,6 +93,10 @@ These are 5 of 15 benchmarks against six other libraries, and colordx is the fas
 **GPU**
 
 - [@colordx/gpu](packages/gpu/README.md)
+
+**CLI**
+
+- [@colordx/cli](packages/cli/README.md)
 
 ## License
 
