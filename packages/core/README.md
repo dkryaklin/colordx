@@ -64,7 +64,7 @@ colordx('#3d7a9f').rotate(30).darken(0.1).toRgbString();
 
 ## Ecosystem
 
-- [**@colordx/cli**](https://github.com/dkryaklin/colordx-a11y) — color accessibility on the command line, and a skill for coding agents: check a pair, audit a token file, build a scale, solve a theme. WCAG 2.2 and APCA gates, one JSON record per pair, a fix on every fail.
+- [**@colordx/cli**](https://github.com/dkryaklin/colordx/tree/main/packages/cli) — this library on the command line, one command per method: `colordx convert '#3b82f6' --to oklch`, `colordx contrast '#777' '#fff'`, `colordx mix red blue --in oklch`. Colors come from arguments or stdin, so commands chain with pipes.
 - [**@colordx/gpu**](https://github.com/dkryaklin/colordx/tree/main/packages/gpu) — colordx's color math on the GPU: conversions and gamut tests as generated GLSL, parity-tested against this library. For per-pixel workloads — picker charts, gamut visualizations, gradients — where you convert millions of colors per frame instead of one at a time.
 
 ## License
