@@ -44,6 +44,7 @@ export default function Scale({ hex }) {
   return (
     <>
       <SectionHead
+        as="h1"
         icon={<Layers size={13} />}
         eyebrow="Scale"
         title="Build a ramp"
@@ -61,7 +62,7 @@ export default function Scale({ hex }) {
         extra={<Segmented small options={[{ key: 'oklch', label: 'oklch' }, { key: 'hex', label: 'hex' }]} value={format} onChange={setFormat} />}
       />
       <p className="aside">
-        Need a step to pass on a given background? <code>npx @colordx/cli scale {hex} --anchor 600:#fff</code> pins it and reshapes the ramp.
+        Need a step to pass on a given background? <code>npx @colordx/cli fix-contrast '{hex}' '#fff'</code> returns the nearest color with the same hue that does.
       </p>
     </>
   );

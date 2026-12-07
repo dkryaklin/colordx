@@ -5,7 +5,6 @@ import SectionHead from '../components/SectionHead.astro';
 import Picker from '../islands/Picker.jsx';
 import AdjustSection from '../islands/AdjustSection.jsx';
 import { ToolsGrid, GettingStarted, Faq } from '../components/Content.jsx';
-import Cli from '../components/Cli.jsx';
 ---
 
 <Layout
@@ -16,6 +15,7 @@ import Cli from '../components/Cli.jsx';
 >
   <section class="workstation" id="picker">
     <SectionHead
+      as="h1"
       icon={Pipette}
       eyebrow="OKLCH picker"
       title="Pick a color"
@@ -40,10 +40,6 @@ import Cli from '../components/Cli.jsx';
 
   <section class="section" id="library">
     <GettingStarted client:visible />
-  </section>
-
-  <section class="section" id="cli">
-    <Cli client:visible />
   </section>
 
   <section class="section" id="faq">

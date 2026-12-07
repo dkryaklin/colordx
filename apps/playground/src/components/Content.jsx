@@ -93,6 +93,7 @@ rgbToOklch(parseHex('#ff0000'))              // unrounded { l, c, h, alpha }`;
         <a href="https://github.com/dkryaklin/colordx/blob/main/packages/core/docs/migrating-from-tinycolor2.md" target="_blank" rel="noopener noreferrer">
           From tinycolor2 ↗
         </a>
+        <a href="/cli">Command line →</a>
       </div>
     </>
   );

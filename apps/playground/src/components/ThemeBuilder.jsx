@@ -91,6 +91,7 @@ export default function ThemeBuilder({ hex }) {
   return (
     <>
       <SectionHead
+        as="h1"
         icon={<Palette size={13} />}
         eyebrow="Theme"
         title="Build a theme"
@@ -156,7 +157,8 @@ export default function ThemeBuilder({ hex }) {
             extra={<Segmented small options={[{ key: 'oklch', label: 'oklch' }, { key: 'hex', label: 'hex' }]} value={format} onChange={setFormat} />}
           />
           <p className="aside">
-            Same solver as <code>npx @colordx/cli theme --primary {p.isValid() ? p.toHex() : '#3b82f6'}</code>. Run it in CI to keep the theme honest.
+            Every foreground is moved with <code>fixContrast()</code> until it passes. One pair from the terminal:{' '}
+            <code>npx @colordx/cli fix-contrast '{p.isValid() ? p.toHex() : '#3b82f6'}' '#fff' --wcag 4.5 --lc 75</code>.
           </p>
         </>
       )}

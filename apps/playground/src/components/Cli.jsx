@@ -1,79 +1,177 @@
-import { Terminal, Bot, ShieldCheck, FileJson } from 'lucide-react';
+import { Terminal, ArrowRightLeft, Workflow, ListTree } from 'lucide-react';
 import { SectionHead, CodeBlock } from './ui.jsx';
 
-const WORDS = [
-  ['pair', 'one fg on one bg'],
-  ['stack', 'fg, bg, and every bg behind it'],
-  ['use', 'body, large, or ui'],
-  ['gate', 'wcag, apca, or both'],
-  ['result', 'pass, fail, warn, unpaired, skip'],
-  ['fix', 'the nearest color that passes'],
+const GROUPS = [
+  ['convert', 'convert, info, format, valid, name'],
+  ['adjust', 'lighten, darken, saturate, rotate, alpha, lightness, chroma'],
+  ['combine', 'mix, over'],
+  ['generate', 'tints, shades, tones, palette, harmonies, random'],
+  ['gamut', 'to-gamut, in-gamut, clamp'],
+  ['contrast', 'contrast, readable, score, fix-contrast, simulate'],
 ];
+
+const COMMANDS = [
+  {
+    title: 'Convert and inspect',
+    rows: [
+      ['convert <color> --to <format>', 'the color in any of 22 formats'],
+      ['info <color>', 'common formats, luminance, gamut and the nearest name'],
+      ['format <text>', 'the format a string is written in'],
+      ['valid <text>', 'whether a string parses as a color'],
+      ['name <color> [--closest]', 'the CSS color name'],
+      ['luminance <color>', 'WCAG relative luminance, 0 to 1'],
+      ['brightness <color>', 'perceived brightness, 0 to 1'],
+      ['dark <color>', 'whether brightness is below 0.5'],
+      ['light <color>', 'whether brightness is 0.5 or more'],
+    ],
+  },
+  {
+    title: 'Adjust',
+    rows: [
+      ['lighten <color> [amount]', 'add to lightness. --space oklch, --relative'],
+      ['darken <color> [amount]', 'take from lightness'],
+      ['saturate <color> [amount]', 'add to saturation, or to chroma in oklch'],
+      ['desaturate <color> [amount]', 'take from saturation, or from chroma'],
+      ['rotate <color> [degrees]', 'shift the hue, in HSL or with --space oklch'],
+      ['grayscale <color>', 'drop the saturation, or the chroma'],
+      ['invert <color>', 'invert each RGB channel'],
+      ['alpha <color> [value]', 'read the alpha, or set it'],
+      ['hue <color> [value]', 'read the HSL hue, or set it'],
+      ['lightness <color> [value]', 'read the OKLCH lightness, or set it'],
+      ['chroma <color> [value]', 'read the OKLCH chroma, or set it'],
+    ],
+  },
+  {
+    title: 'Combine and generate',
+    rows: [
+      ['mix <color> <other> [ratio]', '--in srgb, oklab, oklch or lab. --hue for the oklch path'],
+      ['over <color> <background>', 'a translucent color composited over a background'],
+      ['tints <color> [count]', 'steps to white'],
+      ['shades <color> [count]', 'steps to black'],
+      ['tones <color> [count]', 'steps to gray'],
+      ['palette <color> <count> [target]', 'steps to a target color'],
+      ['harmonies <color> [type]', 'complementary, triadic and five more'],
+      ['random', 'a random opaque color'],
+    ],
+  },
+  {
+    title: 'Gamut',
+    rows: [
+      ['to-gamut <color> [gamut]', 'map into srgb, p3, rec2020, a98 or prophoto'],
+      ['in-gamut <color> [gamut]', 'whether the color is inside it'],
+      ['clamp <color>', 'clip the channels into sRGB, as browsers render'],
+    ],
+  },
+  {
+    title: 'Contrast and accessibility',
+    rows: [
+      ['contrast <color> <background>', 'the WCAG 2 ratio, or the APCA Lc with --apca'],
+      ['readable <color> <background>', 'whether text passes. --level, --size, --apca'],
+      ['score <color> <background>', 'AAA, AA, AA large or fail'],
+      ['min-readable <color> <background>', 'the nearest color that reaches 4.5:1'],
+      ['fix-contrast <color> <background>', 'the nearest color that reaches --wcag and --lc'],
+      ['simulate <color> <type> [severity]', 'the color under a color vision deficiency'],
+    ],
+  },
+  {
+    title: 'Compare and output',
+    rows: [
+      ['delta <color> <other>', 'CIEDE2000 difference, 0 to 1'],
+      ['equal <color> <other>', 'whether both are the same RGBA'],
+      ['nearest <color> <candidates...>', 'the candidate closest in OKLab'],
+      ['minify <color>', 'the shortest CSS string'],
+    ],
+  },
+];
+
+export function CliCommands() {
+  return (
+    <>
+      <SectionHead
+        icon={<ListTree size={13} />}
+        eyebrow="Reference"
+        title="Every command"
+        desc="One per @colordx/core method. colordx --help prints this list, and colordx <command> --help shows the options of one."
+      />
+      <div className="cmds">
+        {COMMANDS.map((g) => (
+          <div key={g.title} className="cmd-group">
+            <h3 className="cli-h">{g.title}</h3>
+            {g.rows.map(([usage, about]) => (
+              <div key={usage} className="word cmd">
+                <code>{usage}</code>
+                <span>{about}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
 
 export default function Cli() {
   return (
     <>
       <SectionHead
+        as="h1"
         icon={<Terminal size={13} />}
-        eyebrow="CLI + agent skill"
-        title="Check contrast in CI"
-        desc="@colordx/cli checks, audits, and fixes contrast in your design tokens. It reads CSS, Tailwind, SCSS, and DTCG JSON. It also ships a Claude Code skill, so your agent runs the math instead of guessing."
+        eyebrow="CLI"
+        title="colordx in your terminal"
+        desc="@colordx/cli puts the library on the command line, one command per method. Convert, adjust, mix, map gamuts, measure contrast and build palettes in a script, a pipe, or CI."
       />
       <div className="cli-grid">
         <div className="cli-col">
           <h3 className="cli-h">
-            <Terminal size={14} /> Install and try
+            <Terminal size={14} /> Run it
           </h3>
-          <CodeBlock code="npm install -D @colordx/cli" />
+          <CodeBlock code="npx @colordx/cli convert '#3b82f6' --to oklch" />
+          <p className="cli-p">
+            Or install it once with <code>npm install -g @colordx/cli</code> and call <code>colordx</code>.
+          </p>
           <CodeBlock
-            code={`npx colordx check '#777' '#fff'         # one pair
-npx colordx audit src/globals.css       # every known pair
-npx colordx scale '#3b82f6'             # a ramp, 50 to 950
-npx colordx theme --primary '#3b82f6'   # shadcn roles`}
+            code={`colordx convert '#3b82f6' --to hsl     # hsl(217.22 91.22% 59.8%)
+colordx lighten '#3b82f6' 0.1          # #6ca1f8
+colordx mix '#f00' '#00f' --in oklab   # #8c53a2
+colordx contrast '#777' '#fff'         # 4.48
+colordx fix-contrast '#777' '#fff'     # #767676
+colordx to-gamut 'oklch(0.7 0.3 150)'  # #00c248`}
           />
           <p className="cli-p">
-            Every command prints JSON, one record per pair. Add <code>--format table</code> for a human view. Exit code is 1 on any fail.
+            A color prints as hex, or as <code>oklch()</code> when it is outside sRGB, so nothing is clipped. <code>--to</code> picks any of 22 formats and{' '}
+            <code>--json</code> prints the color object.
           </p>
           <CodeBlock
             lang="json"
-            code={`{
-  "fgToken": "--muted-foreground",
-  "bgToken": "--muted",
-  "wcag": { "ratio": 4.47, "min": 4.5, "pass": false },
-  "apca": { "lc": 71.1, "min": 75, "pass": false },
-  "result": "fail",
-  "fix": "#777677",
-  "source": { "file": "src/globals.css", "line": 17 }
-}`}
+            code={`$ colordx convert '#3b82f6' --to oklch --json
+{"l":0.62308,"c":0.18801,"h":259.81453,"alpha":1}`}
           />
         </div>
         <div className="cli-col">
           <h3 className="cli-h">
-            <Bot size={14} /> Skill for Claude Code
+            <Workflow size={14} /> Pipes
           </h3>
           <CodeBlock
-            code={`claude plugin marketplace add dkryaklin/colordx-a11y
-claude plugin install colordx-a11y@colordx`}
+            code={`colordx lighten '#3b82f6' 0.1 | colordx rotate - 30
+cat colors.txt | colordx to-gamut - p3 --to p3`}
           />
           <p className="cli-p">
-            The skill has the rules. The CLI has the math. A hook runs <code>audit</code> after every token edit and hands the result back to the model.
+            Give <code>-</code> in place of the color to read one color per line from stdin. Every line gets the same command.
           </p>
-          <p className="cli-p">Codex, Cursor, or any agent that reads SKILL.md:</p>
-          <CodeBlock code="npx skills add dkryaklin/colordx-a11y" />
 
           <h3 className="cli-h">
-            <ShieldCheck size={14} /> One step in CI
+            <ArrowRightLeft size={14} /> Yes or no is an exit code
           </h3>
-          <CodeBlock code="- run: npx @colordx/cli audit --strict" />
+          <CodeBlock code={`colordx readable '#777' '#fff' || echo "too faint"`} />
           <p className="cli-p">
-            <code>--strict</code> also fails on warn and unpaired. Files, presets, and skips live in <code>colordx.config.json</code>.
+            <code>readable</code>, <code>in-gamut</code>, <code>valid</code> and <code>equal</code> print <code>true</code> or <code>false</code> and exit 0 or 1. Bad input exits 2.
           </p>
 
           <h3 className="cli-h">
-            <FileJson size={14} /> Words
+            <ListTree size={14} /> Command groups
           </h3>
           <div className="words">
-            {WORDS.map(([w, m]) => (
+            {GROUPS.map(([w, m]) => (
               <div key={w} className="word">
                 <code>{w}</code>
                 <span>{m}</span>
@@ -83,13 +181,13 @@ claude plugin install colordx-a11y@colordx`}
         </div>
       </div>
       <div className="cli-links">
-        <a href="https://github.com/dkryaklin/colordx-a11y" target="_blank" rel="noopener noreferrer">
+        <a href="https://github.com/dkryaklin/colordx/tree/main/packages/cli" target="_blank" rel="noopener noreferrer">
           GitHub ↗
         </a>
         <a href="https://www.npmjs.com/package/@colordx/cli" target="_blank" rel="noopener noreferrer">
           npm ↗
         </a>
-        <a href="https://github.com/dkryaklin/colordx-a11y#readme" target="_blank" rel="noopener noreferrer">
+        <a href="https://github.com/dkryaklin/colordx/tree/main/packages/cli#readme" target="_blank" rel="noopener noreferrer">
           Full docs ↗
         </a>
       </div>

@@ -3,7 +3,7 @@ import { Copy, Check, Download } from 'lucide-react';
 import { colordx } from '../lib.js';
 import { copyText, downloadText } from '../utils.js';
 
-export function SectionHead({ icon, eyebrow, title, desc, right }) {
+export function SectionHead({ icon, eyebrow, title, desc, right, as: Title = 'h2' }) {
   return (
     <div className="section-head">
       <div className="section-head-main">
@@ -11,7 +11,7 @@ export function SectionHead({ icon, eyebrow, title, desc, right }) {
           {icon}
           {eyebrow}
         </span>
-        <h2 className="section-title">{title}</h2>
+        <Title className="section-title">{title}</Title>
         {desc ? <p className="section-desc">{desc}</p> : null}
       </div>
       {right ? <div className="section-head-right">{right}</div> : null}

@@ -2,7 +2,7 @@ import { colordx } from './lib.js';
 import { check, fix } from './a11y.js';
 import { f } from './utils.js';
 
-// Mirrors `colordx theme` from @colordx/cli: shadcn roles, light and dark, every fg moved until it passes both gates.
+// shadcn roles, light and dark, every fg moved until it passes both gates.
 
 const hex = (base, l, cMax) => {
   const { c, h } = colordx(base).toOklch(6);

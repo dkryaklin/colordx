@@ -1,0 +1,17 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Cli, { CliCommands } from '../components/Cli.jsx';
+---
+
+<Layout
+  title="CLI · colordx"
+  description="@colordx/cli puts the colordx color library on the command line, one command per method. Convert between color spaces, adjust, mix, map gamuts, measure WCAG and APCA contrast, and build palettes in a script or a pipe."
+>
+  <section class="workstation" id="cli">
+    <Cli client:load />
+  </section>
+
+  <section class="section" id="commands">
+    <CliCommands />
+  </section>
+</Layout>

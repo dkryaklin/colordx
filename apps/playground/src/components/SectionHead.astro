@@ -1,6 +1,6 @@
 ---
 // The static twin of SectionHead in ui.jsx, for headings that ship as HTML.
-const { icon: Icon, eyebrow, title, desc } = Astro.props;
+const { icon: Icon, eyebrow, title, desc, as: Title = 'h2' } = Astro.props;
 ---
 
 <div class="section-head">
@@ -9,7 +9,7 @@ const { icon: Icon, eyebrow, title, desc } = Astro.props;
       {Icon ? <Icon size={13} /> : null}
       {eyebrow}
     </span>
-    <h2 class="section-title">{title}</h2>
+    <Title class="section-title">{title}</Title>
     {desc ? <p class="section-desc">{desc}</p> : null}
   </div>
 </div>

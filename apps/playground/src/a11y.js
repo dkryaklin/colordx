@@ -1,6 +1,6 @@
 import { colordx } from './lib.js';
 
-// Same numbers as @colordx/cli thresholds.json (WCAG 2.2, APCA 0.0.98G-4g).
+// Minimums per use and level (WCAG 2.2, APCA 0.0.98G-4g).
 export const THRESHOLDS = {
   wcag: { body: { AA: 4.5, AAA: 7 }, large: { AA: 3, AAA: 4.5 }, ui: { AA: 3, AAA: 3 } },
   apca: { body: { AA: 75, AAA: 90 }, large: { AA: 60, AAA: 75 }, ui: { AA: 45, AAA: 60 } },

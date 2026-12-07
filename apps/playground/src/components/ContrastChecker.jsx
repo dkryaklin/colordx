@@ -77,6 +77,7 @@ export default function ContrastChecker({ hex }) {
   return (
     <>
       <SectionHead
+        as="h1"
         icon={<Contrast size={13} />}
         eyebrow="Contrast"
         title="Check a pair"

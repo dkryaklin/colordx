@@ -1,7 +1,7 @@
 import { colordx } from './lib.js';
 import { fmtValue } from './theme.js';
 
-// Mirrors `colordx scale` from @colordx/cli without anchors: an OKLCH ramp, 50 to 950, one hue.
+// An OKLCH ramp, 50 to 950, one hue.
 export const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 // Lightness and chroma of Tailwind v4 blue, one entry per step. The ramp keeps this shape.
 const L = [0.97, 0.932, 0.882, 0.809, 0.707, 0.623, 0.546, 0.488, 0.424, 0.379, 0.282];

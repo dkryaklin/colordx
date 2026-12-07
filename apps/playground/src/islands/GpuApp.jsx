@@ -316,6 +316,7 @@ function Multiples({ S, setS, gamut }) {
   return (
     <>
       <SectionHead
+        as="h1"
         icon={<Grid3x3 size={13} />}
         eyebrow="Small multiples"
         title="The whole gamut at once"
