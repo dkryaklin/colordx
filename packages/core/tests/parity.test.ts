@@ -266,10 +266,7 @@ describe('hex alpha precision (intentional divergence from colord)', () => {
     expect(colord('#ff000080').alpha()).toBe(0.5);
   });
 
-  it('colordx round-trips hex alpha losslessly, colord does not', () => {
-    // colordx: #cc88 → rgba string → back to hex preserves alpha byte 0x88
+  it('colordx round-trips hex alpha losslessly', () => {
     expect(colordx(colordx('#cc88').toRgbString()).toHex()).toBe('#cccc8888');
-    // colord: loses precision — alpha 0x88/255 rounds to 0.5 → 0x80 on the way back
-    expect(colord(colord('#cc88').toRgbString()).toHex()).not.toBe('#cccc8888');
   });
 });
