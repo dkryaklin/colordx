@@ -53,6 +53,7 @@ describe('the CLI covers @colordx/core', () => {
       'inGamutRec2020',
       'inGamutA98',
       'inGamutProphoto',
+      'average',
     ]);
     expect([...covered].filter((n) => !real.has(n))).toEqual([]);
   });

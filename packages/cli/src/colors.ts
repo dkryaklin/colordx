@@ -9,7 +9,7 @@ import hwb from '@colordx/core/plugins/hwb';
 import lab from '@colordx/core/plugins/lab';
 import lch from '@colordx/core/plugins/lch';
 import minify from '@colordx/core/plugins/minify';
-import mix from '@colordx/core/plugins/mix';
+import mix, { average } from '@colordx/core/plugins/mix';
 import names from '@colordx/core/plugins/names';
 import okhsl from '@colordx/core/plugins/okhsl';
 import okhsv from '@colordx/core/plugins/okhsv';
@@ -81,4 +81,4 @@ export const GAMUTS: Record<string, Gamut> = {
   prophoto: { has: inGamutProphoto, map: (c) => Colordx.toGamutProphoto(c) },
 };
 
-export { Colordx, colordx, getFormat, inGamutSrgb, nearest, random };
+export { Colordx, average, colordx, getFormat, inGamutSrgb, nearest, random };

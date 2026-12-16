@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Colordx, FORMATS, GAMUTS, colordx, inGamutSrgb, nearest } from '../src/colors.js';
+import { Colordx, FORMATS, GAMUTS, average, colordx, inGamutSrgb, nearest } from '../src/colors.js';
 import { run } from '../src/run.js';
 
 const BLUE = '#3b82f6';
@@ -99,6 +99,24 @@ describe('combine and generate', () => {
       shown(colordx('red').mixOklch('blue', 0.5, { hue: 'longer' }))
     );
     expect(run(['mix', 'red', 'blue', '--hue', 'longer'])).toMatchObject({ code: 2 });
+    expect(out('mix', 'red', 'blue', '--in', 'srgb-linear')).toBe(
+      shown(colordx('red').mix('blue', 0.5, 'srgb-linear'))
+    );
+    expect(out('mix', 'red', 'blue', '0.3', '--in', 'lch', '--hue', 'increasing')).toBe(
+      shown(colordx('red').mix('blue', 0.3, { space: 'lch', hue: 'increasing' }))
+    );
+    expect(run(['mix', 'red', 'blue', '--in', 'oklab', '--hue', 'longer'])).toMatchObject({ code: 2 });
+    expect(run(['mix', 'red', 'blue', '--in', 'hsl'])).toMatchObject({ code: 2 });
+  });
+
+  it('averages', () => {
+    expect(out('average', 'red', 'blue', 'lime')).toBe(shown(average(['red', 'blue', 'lime'])));
+    expect(out('average', 'red', 'blue', '--in', 'oklch', '--weights', '1,3')).toBe(
+      shown(average(['red', 'blue'], { space: 'oklch', weights: [1, 3] }))
+    );
+    expect(run(['average', 'red', 'blue', '--weights', '1'])).toMatchObject({ code: 2 });
+    expect(run(['average', 'red', 'blue', '--weights', '1,x'])).toMatchObject({ code: 2 });
+    expect(run(['average', 'red', 'nope'])).toMatchObject({ code: 2 });
   });
 
   it('composites', () => {
@@ -111,6 +129,10 @@ describe('combine and generate', () => {
     expect(out('tones', BLUE, '4')).toBe(lines(b.tones(4)));
     expect(out('palette', BLUE, '4')).toBe(lines(b.palette(4)));
     expect(out('palette', BLUE, '4', '#f00')).toBe(lines(b.palette(4, '#f00')));
+    expect(out('tints', BLUE, '4', '--in', 'oklch')).toBe(lines(b.tints(4, 'oklch')));
+    expect(out('palette', BLUE, '4', '#f00', '--in', 'oklch', '--hue', 'longer')).toBe(
+      lines(b.palette(4, '#f00', { space: 'oklch', hue: 'longer' }))
+    );
     expect(out('harmonies', BLUE)).toBe(lines(b.harmonies()));
     expect(out('harmonies', BLUE, 'triadic', '--space', 'oklch')).toBe(
       lines(b.harmonies('triadic', { space: 'oklch' }))

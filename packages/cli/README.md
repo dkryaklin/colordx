@@ -22,7 +22,7 @@ Node 18 or later.
 colordx convert '#3b82f6' --to oklch            # oklch(0.62308 0.18801 259.81453)
 colordx lighten '#3b82f6' 0.1                   # #6ca1f8
 colordx mix '#f00' '#00f' --in oklab            # #8c53a2
-colordx contrast '#777' '#fff'                  # 4.48
+colordx contrast '#777' '#fff'                  # 4.47
 colordx fix-contrast '#777' '#fff'              # #767676
 colordx to-gamut 'oklch(0.7 0.3 150)' p3 --to p3   # color(display-p3 0 0.7814 0.2008)
 colordx shades '#3b82f6' 3
@@ -100,10 +100,11 @@ colordx lightness '#3b82f6'                     # 0.62308
 
 | Command | Prints |
 | --- | --- |
-| `mix <color> <other> [ratio]` | the mix. `--in srgb\|oklab\|oklch\|lab`, and `--hue shorter\|longer\|increasing\|decreasing` with oklch |
+| `mix <color> <other> [ratio]` | the mix. `--in srgb\|srgb-linear\|oklab\|oklch\|lab\|lch`, and `--hue shorter\|longer\|increasing\|decreasing` with oklch or lch |
+| `average <color> <others...>` | the average of all the colors. `--in` as for `mix`, `--weights 1,2,…` with one weight per color |
 | `over <color> <background>` | a translucent color composited over a background |
-| `tints <color> [count]`, `shades`, `tones` | steps to white, black or gray |
-| `palette <color> <count> [target]` | steps to a target color |
+| `tints <color> [count]`, `shades`, `tones` | steps to white, black or gray, with `--in` and `--hue` as for `mix` |
+| `palette <color> <count> [target]` | steps to a target color, with `--in` and `--hue` |
 | `harmonies <color> [type]` | `complementary`, `analogous`, `triadic`, `tetradic`, `split-complementary`, `double-split-complementary` or `rectangle`, in HSL or with `--space oklch` |
 | `random` | a random opaque color |
 

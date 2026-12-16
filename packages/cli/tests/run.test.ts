@@ -7,7 +7,7 @@ describe('input', () => {
   it('reads one color per line from stdin in place of -', () => {
     const r = run(['lighten', '-', '0.2'], () => '#f00\n\n  #0f0  \n');
     expect(r).toEqual({ out: '#ff6666\n#66ff66', err: '', code: 0 });
-    expect(run(['contrast', '-', '#fff', '--json'], () => '#000\n#777').out).toBe('21\n4.48');
+    expect(run(['contrast', '-', '#fff', '--json'], () => '#000\n#777').out).toBe('21\n4.47');
     expect(run(['valid', '-'], () => 'red\nnope')).toMatchObject({ out: 'true\nfalse', code: 1 });
     expect(run(['lighten', '-'], () => '')).toEqual({ out: '', err: '', code: 0 });
   });

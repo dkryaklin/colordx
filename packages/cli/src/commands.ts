@@ -1,4 +1,4 @@
-import { type Colordx, FORMATS, GAMUTS, colordx, getFormat, inGamutSrgb, nearest, random } from './colors.js';
+import { type Colordx, FORMATS, GAMUTS, average, colordx, getFormat, inGamutSrgb, nearest, random } from './colors.js';
 
 export class UsageError extends Error {}
 export class Failure extends Error {}
@@ -30,8 +30,9 @@ export const FLAGS: Record<string, { type: 'string' | 'boolean'; about: string }
   json: { type: 'boolean', about: 'print JSON, one value per color' },
   space: { type: 'string', about: 'hsl or oklch for adjustments, srgb or p3 for APCA' },
   relative: { type: 'boolean', about: 'scale the channel instead of adding to it' },
-  in: { type: 'string', about: 'mix in srgb, oklab, oklch or lab' },
-  hue: { type: 'string', about: 'oklch hue path: shorter, longer, increasing or decreasing' },
+  in: { type: 'string', about: 'mix in srgb, srgb-linear, oklab, oklch, lab or lch' },
+  hue: { type: 'string', about: 'oklch or lch hue path: shorter, longer, increasing or decreasing' },
+  weights: { type: 'string', about: 'comma-separated weights, one per color' },
   apca: { type: 'boolean', about: 'use APCA instead of WCAG 2' },
   level: { type: 'string', about: 'AA or AAA' },
   size: { type: 'string', about: 'normal or large' },
@@ -92,6 +93,15 @@ const model = (call: Call) => defined({ space: oneOf(call.flags.space, MODELS, '
 const apcaSpace = (call: Call) => oneOf(call.flags.space, APCA_SPACES, '--space');
 const gamut = (call: Call) => GAMUTS[oneOf(call.args.gamut, Object.keys(GAMUTS), 'gamut') ?? 'srgb']!;
 
+const MIX_SPACES = ['srgb', 'srgb-linear', 'oklab', 'oklch', 'lab', 'lch'] as const;
+const HUES = ['shorter', 'longer', 'increasing', 'decreasing'] as const;
+const mixing = (call: Call) => {
+  const space = oneOf(call.flags.in, MIX_SPACES, '--in');
+  const hue = oneOf(call.flags.hue, HUES, '--hue');
+  if (hue !== undefined && space !== 'oklch' && space !== 'lch') throw new UsageError('--hue needs --in oklch or lch');
+  return defined({ space, hue });
+};
+
 const adjust = (method: 'lighten' | 'darken' | 'saturate' | 'desaturate', about: string): Command => ({
   group: 'adjust',
   usage: '<color> [amount]',
@@ -117,8 +127,9 @@ const steps = (method: 'tints' | 'shades' | 'tones', about: string): Command => 
   group: 'generate',
   usage: '<color> [count]',
   about,
+  flags: ['in', 'hue'],
   covers: [method],
-  run: (c, call) => c[method](number(call.args.count, 'count')),
+  run: (c, call) => c[method](number(call.args.count, 'count'), mixing(call)),
 });
 
 export const COMMANDS: Record<string, Command> = {
@@ -259,16 +270,23 @@ export const COMMANDS: Record<string, Command> = {
     about: 'mix two colors, half and half by default',
     flags: ['in', 'hue'],
     covers: ['mix', 'mixOklab', 'mixOklch', 'mixLab'],
+    run: (c, call) => c.mix(parseColor(call.args.other), number(call.args.ratio, 'ratio'), mixing(call)),
+  },
+  average: {
+    group: 'combine',
+    usage: '<color> <others...>',
+    about: 'the average of the colors, optionally weighted',
+    flags: ['in', 'weights'],
+    covers: ['average'],
     run: (c, call) => {
-      const other = parseColor(call.args.other);
-      const ratio = number(call.args.ratio, 'ratio');
-      const space = oneOf(call.flags.in, ['srgb', 'oklab', 'oklch', 'lab'] as const, '--in') ?? 'srgb';
-      const hue = oneOf(call.flags.hue, ['shorter', 'longer', 'increasing', 'decreasing'] as const, '--hue');
-      if (hue !== undefined && space !== 'oklch') throw new UsageError('--hue needs --in oklch');
-      if (space === 'oklch') return c.mixOklch(other, ratio, defined({ hue }));
-      if (space === 'oklab') return c.mixOklab(other, ratio);
-      if (space === 'lab') return c.mixLab(other, ratio);
-      return c.mix(other, ratio);
+      const colors = [c, ...call.list.map(parseColor)];
+      const raw = call.flags.weights;
+      const weights = typeof raw === 'string' ? raw.split(',').map((w, i) => number(w, `weight ${i + 1}`)!) : undefined;
+      if (weights && weights.length !== colors.length) {
+        throw new UsageError(`--weights needs ${colors.length} numbers, got ${weights.length}`);
+      }
+      const space = oneOf(call.flags.in, MIX_SPACES, '--in');
+      return average(colors, defined({ space, weights }));
     },
   },
   over: {
@@ -286,10 +304,12 @@ export const COMMANDS: Record<string, Command> = {
     group: 'generate',
     usage: '<color> <count> [target]',
     about: 'steps from the color to a target, white by default',
+    flags: ['in', 'hue'],
     covers: ['palette'],
     run: (c, call) => {
       const count = number(call.args.count, 'count')!;
-      return call.args.target === undefined ? c.palette(count) : c.palette(count, parseColor(call.args.target));
+      const target = call.args.target === undefined ? undefined : parseColor(call.args.target);
+      return c.palette(count, target, mixing(call));
     },
   },
   harmonies: {
