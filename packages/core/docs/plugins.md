@@ -429,6 +429,8 @@ colordx('#aaa').readableScore('#fff'); // 'fail'
 colordx('#777').minReadable('#fff'); // fixContrast at 4.5, or the input if nothing passes
 ```
 
+`level` and `size` are read in any case (`'aaa'`, `'Large'`), and `'small'` means normal size, as in tinycolor2. An unknown value or option key throws instead of falling back to AA or normal size. `isReadableApca`, `apcaContrast` and `fixContrast` check their options the same way.
+
 `fixContrast` finds the nearest color that passes a gate. It keeps hue, moves OKLCH lightness, lets the gamut map reduce chroma only when it must, and returns `null` when no color with that hue passes. A darker fg stays darker (APCA sign is kept) unless nothing on that side passes.
 
 ```ts
@@ -439,11 +441,11 @@ colordx('#999').fixContrast('#777', { wcag: 7 }); // null — no grey reaches 7:
 colordx('oklch(0.9 0.3 145)').fixContrast('#fff', { space: 'p3' }); // fix stays inside Display-P3
 ```
 
-Numbers are rounded for display only (`contrast` to 2 decimals, `apcaContrast` to 1). Every `isReadable*` / `readableScore` gate uses the unrounded value, so a true 4.496:1 fails AA even though `contrast()` shows 4.5. Pass a precision to see more digits:
+`contrast()` rounds **down** to 2 decimals, as WCAG asks and colord does, so a ratio is never shown above its true value: a true 4.496:1 shows 4.49 and fails AA, and `contrast() >= 4.5` agrees with `isReadable()`. `apcaContrast()` rounds to 1 decimal. Every `isReadable*` / `readableScore` gate uses the unrounded value. Pass a precision, as a number or `{ precision }` (also accepted by `luminance()` and `delta()`), to see more digits:
 
 ```ts
-colordx('#d200d2').contrast('#fff'); // 4.5
-colordx('#d200d2').contrast('#fff', 4); // 4.4959
+colordx('#d200d2').contrast('#fff'); // 4.49
+colordx('#d200d2').contrast('#fff', 4); // 4.4958
 colordx('#d200d2').isReadable('#fff'); // false
 ```
 
@@ -474,7 +476,7 @@ colordx('#777').isReadableApca('#fff'); // false
 colordx('#777').isReadableApca('#fff', { size: 'large' }); // true
 
 // Options: precision (default 1) and space ('srgb' | 'p3', default 'srgb')
-colordx('#9900ff').apcaContrast('#fff', { precision: 3 }); // 74.956
+colordx('#9900ff').apcaContrast('#fff', { precision: 3 }); // 74.956, or apcaContrast('#fff', 3)
 colordx('oklch(0.8 0.3 145)').apcaContrast('#000', { space: 'p3' }); // -73.3 (P3-mapped), vs -74.8 in sRGB
 colordx('#777').isReadableApca('#fff', { space: 'p3' }); // false
 ```

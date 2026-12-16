@@ -774,9 +774,9 @@ describe('README — a11y plugin (WCAG)', () => {
     expect((colordx('#999') as any).fixContrast('#777', { wcag: 7 })).toBeNull();
     expect((colordx('oklch(0.9 0.3 145)') as any).fixContrast('#fff', { space: 'p3' }).isReadable('#fff')).toBe(true);
   });
-  it('contrast precision: display 4.5, true 4.4959, gate fails', () => {
-    expect(colordx('#d200d2').contrast('#fff')).toBe(4.5);
-    expect(colordx('#d200d2').contrast('#fff', 4)).toBe(4.4959);
+  it('contrast rounds down: true 4.4959 shows 4.49 and fails the gate', () => {
+    expect(colordx('#d200d2').contrast('#fff')).toBe(4.49);
+    expect(colordx('#d200d2').contrast('#fff', 4)).toBe(4.4958);
     expect(colordx('#d200d2').isReadable('#fff')).toBe(false);
   });
   it('over() flattens a stack bottom up', () => {

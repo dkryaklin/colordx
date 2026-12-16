@@ -6,13 +6,14 @@ import p3 from '../src/plugins/p3.js';
 beforeAll(() => extend([a11y, p3]));
 
 describe('precision: gates use the unrounded value', () => {
-  it('contrast() rounds to 2 decimals by default and accepts a precision', () => {
-    expect(colordx('#d200d2').contrast('#fff')).toBe(4.5);
-    expect(colordx('#d200d2').contrast('#fff', 4)).toBe(4.4959);
+  it('contrast() rounds down to 2 decimals by default and accepts a precision', () => {
+    expect(colordx('#d200d2').contrast('#fff')).toBe(4.49);
+    expect(colordx('#d200d2').contrast('#fff', 4)).toBe(4.4958);
+    expect(colordx('#d200d2').contrast('#fff', { precision: 4 })).toBe(4.4958);
     expect(colordx('#000').contrast('#fff', 0)).toBe(21);
   });
 
-  it('a true ratio of 4.4959 fails AA even though contrast() shows 4.5', () => {
+  it('a true ratio of 4.4959 fails AA and contrast() never shows it as 4.5', () => {
     expect(colordx('#d200d2').isReadable('#fff')).toBe(false);
     expect(colordx('#d200d2').readableScore('#fff')).toBe('AA large');
   });
@@ -75,7 +76,7 @@ describe('contrast methods composite through over()', () => {
   it('WCAG: translucent fg equals the flattened fg', () => {
     const fg = colordx('rgba(0, 0, 0, 0.5)');
     expect(fg.contrast('#fff', 6)).toBe(fg.over('#fff').contrast('#fff', 6));
-    expect(fg.contrast('#fff')).toBe(3.98);
+    expect(fg.contrast('#fff')).toBe(3.97);
   });
 
   it('APCA: translucent fg equals the flattened fg', () => {

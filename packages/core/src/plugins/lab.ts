@@ -9,7 +9,7 @@ import {
   rgbToXyzD65,
 } from '../colorModels/xyz.js';
 import type { Colordx, Plugin } from '../colordx.js';
-import { clamp, fixedNotation, invalidColorError, round } from '../helpers.js';
+import { clamp, fixedNotation, invalidColorError, precisionOf, round } from '../helpers.js';
 import { mixIn, spaces } from '../interp.js';
 import type { ResolvedMix, SpaceAdapter } from '../interp.js';
 import type { AnyColor, ColorParser, LabColor, XyzColor, XyzD65Color } from '../types.js';
@@ -23,7 +23,7 @@ declare module '@colordx/core' {
     toXyzD65(precision?: number): XyzD65Color;
     toXyzD65String(precision?: number): string;
     mixLab(color: AnyColor | Colordx, ratio?: number): Colordx;
-    delta(color?: AnyColor | Colordx, precision?: number): number;
+    delta(color?: AnyColor | Colordx, precision?: number | { precision?: number | undefined }): number;
   }
 }
 
@@ -105,9 +105,13 @@ const lab: Plugin = (ColordxClass, parsers, formatParsers) => {
     const other = pair('mixLab', this, color);
     return mixIn(ColordxClass, LAB_MIX, this._rawRgb(), other._rawRgb(), clamp(ratio, 0, 1));
   };
-  ColordxClass.prototype.delta = function (color: AnyColor | Colordx = '#fff', precision = 3) {
+  ColordxClass.prototype.delta = function (
+    color: AnyColor | Colordx = '#fff',
+    precision?: number | { precision?: number | undefined }
+  ) {
     const other = pair('delta', this, color);
-    return round(deltaE2000(rgbToLabD65(this._rawRgb()), rgbToLabD65(other._rawRgb())) / 100, precision);
+    const p = precisionOf('delta', precision, 3);
+    return round(deltaE2000(rgbToLabD65(this._rawRgb()), rgbToLabD65(other._rawRgb())) / 100, p);
   };
   (parseLabString as ColorParser).inputKind = 'string';
   (parseLabObject as ColorParser).inputKind = 'object';

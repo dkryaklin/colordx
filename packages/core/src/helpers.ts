@@ -2,9 +2,42 @@ import type { Colordx } from './colordx.js';
 
 export const clamp = (n: number, min: number, max: number): number => (n > min ? (n < max ? n : max) : min);
 
+const scale = (d: number): number => (d >= 1 ? 10 ** (d < 20 ? Math.trunc(d) : 20) : 1);
+
 export const round = (n: number, d = 0): number => {
-  const p = d > 0 ? 10 ** (d < 20 ? d : 20) : 1;
+  const p = scale(d);
   return Math.round(p * n) / p || 0;
+};
+
+/** Rounds down, so a ratio is never reported above its true value. */
+export const floorTo = (n: number, d = 0): number => {
+  const p = scale(d);
+  return Math.floor(p * n) / p || 0;
+};
+
+/** Reads an options object, rejecting anything but a plain object and keys other than the given ones. */
+export const optionsOf = <T extends object>(
+  method: string,
+  options: unknown,
+  k1: string,
+  k2 = k1,
+  k3 = k1
+): Partial<T> => {
+  if (options == null) return {};
+  if (typeof options !== 'object' || Array.isArray(options))
+    throw new TypeError(`${method}: options must be an object`);
+  for (const key in options) {
+    if (key !== k1 && key !== k2 && key !== k3) throw new TypeError(`${method}: unknown option "${key}"`);
+  }
+  return options;
+};
+
+/** A precision given as a number or `{ precision }`. */
+export const precisionOf = (method: string, value: unknown, dflt: number, k2?: string): number => {
+  if (typeof value === 'number') return value;
+  const p = optionsOf<{ precision: number }>(method, value, 'precision', k2).precision;
+  if (p !== undefined && typeof p !== 'number') throw new TypeError(`${method}: precision must be a number`);
+  return p ?? dflt;
 };
 
 export const normalizeHue = (h: number): number => (h >= 0 && h < 360 ? h : ((h % 360) + 360) % 360 || 0);

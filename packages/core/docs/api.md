@@ -116,7 +116,7 @@ Every `toX()` / `toXString()` method accepts an optional `precision` (decimal pl
 | `toP3`, `toA98` | `4` |
 | `toOklab`, `toOklch`, `toOkhsl`, `toOkhsv`, `toSrgbLinear`, `toRec2020`, `toProphoto`, `toXyzString`, `toXyzD65String` | `5` |
 
-Each string default is the fewest decimals at which every 8-bit sRGB color parses back to the same bytes. A precision above 20 reads as 20 (past double precision anyway), and NaN or a negative as 0.
+Each string default is the fewest decimals at which every 8-bit sRGB color parses back to the same bytes. A precision above 20 reads as 20 (past double precision anyway), a fractional one is truncated (2.7 reads as 2), and NaN or a negative as 0.
 
 ```ts
 colordx('#3d7a9f').toHsl();      // { h: 202.65, s: 44.55, l: 43.14, alpha: 1 }
@@ -210,7 +210,7 @@ colordx('#3498db').chroma(0.3).mapSrgb().toHex(); // '#0098f6'
 .isEqual('#f00')   // same RGBA bytes after rounding; false if either is invalid
 // With a11y plugin loaded:
 .luminance()       // relative luminance (0–1, WCAG), optional precision
-.contrast('#fff')  // WCAG 2.x contrast ratio (1–21), optional precision
+.contrast('#fff')  // WCAG 2.x contrast ratio (1–21), rounded down, optional precision
 ```
 
 ## Utilities

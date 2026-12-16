@@ -3,30 +3,41 @@ import { rgbToOklch } from '../colorModels/oklch.js';
 import { linearP3ToSrgb, oklabToLinearP3, srgbLinearToP3Linear } from '../colorModels/p3.js';
 import type { Colordx, Plugin } from '../colordx.js';
 import { toGamutCustom } from '../gamut.js';
-import { invalidColorError, round, toByte } from '../helpers.js';
+import { floorTo, invalidColorError, optionsOf, precisionOf, round, toByte } from '../helpers.js';
 import { byteToLinear, srgbFromLinear, srgbToLinear } from '../transfer.js';
 import type { AnyColor } from '../types.js';
 
 export type ApcaSpace = 'srgb' | 'p3';
+export type WcagLevel = 'AA' | 'AAA' | 'aa' | 'aaa';
+export type TextSize = 'normal' | 'large';
 export interface FixContrastOptions {
-  wcag?: number;
-  apca?: number;
-  space?: ApcaSpace;
+  wcag?: number | undefined;
+  apca?: number | undefined;
+  space?: ApcaSpace | undefined;
+}
+export interface ReadableOptions {
+  level?: WcagLevel | undefined;
+  size?: TextSize | 'Normal' | 'Large' | undefined;
+}
+export interface ApcaOptions {
+  precision?: number | undefined;
+  space?: ApcaSpace | undefined;
+}
+export interface ReadableApcaOptions {
+  size?: TextSize | 'Normal' | 'Large' | undefined;
+  space?: ApcaSpace | undefined;
 }
 
 declare module '@colordx/core' {
   interface Colordx {
-    luminance(precision?: number): number;
-    contrast(color?: AnyColor | Colordx, precision?: number): number;
-    isReadable(background?: AnyColor | Colordx, options?: { level?: 'AA' | 'AAA'; size?: 'normal' | 'large' }): boolean;
+    luminance(precision?: number | { precision?: number | undefined }): number;
+    contrast(color?: AnyColor | Colordx, precision?: number | { precision?: number | undefined }): number;
+    isReadable(background?: AnyColor | Colordx, options?: ReadableOptions): boolean;
     readableScore(background?: AnyColor | Colordx): 'AAA' | 'AA' | 'AA large' | 'fail';
     minReadable(background?: AnyColor | Colordx): Colordx;
     fixContrast(background?: AnyColor | Colordx, options?: FixContrastOptions): Colordx | null;
-    apcaContrast(background?: AnyColor | Colordx, options?: { precision?: number; space?: ApcaSpace }): number;
-    isReadableApca(
-      background?: AnyColor | Colordx,
-      options?: { size?: 'normal' | 'large'; space?: ApcaSpace }
-    ): boolean;
+    apcaContrast(background?: AnyColor | Colordx, options?: number | ApcaOptions): number;
+    isReadableApca(background?: AnyColor | Colordx, options?: ReadableApcaOptions): boolean;
   }
 }
 
@@ -143,9 +154,30 @@ const fixContrast = (
   return search(darker ? 0 : 1) ?? search(darker ? 1 : 0);
 };
 
+const pick = <A extends string, B extends string>(method: string, name: string, value: unknown, a: A, b: B): A | B => {
+  if (value === undefined || value === a) return a;
+  if (value === b) return b;
+  const v = typeof value === 'string' ? value.toLowerCase() : value;
+  if (v === a.toLowerCase()) return a;
+  if (v === b.toLowerCase()) return b;
+  throw new RangeError(`${method}: unknown ${name} "${typeof value === 'string' ? value : typeof value}"`);
+};
+
+const sizeOf = (method: string, value: unknown): 'normal' | 'large' =>
+  typeof value === 'string' && value.toLowerCase() === 'small'
+    ? 'normal'
+    : pick(method, 'size', value, 'normal', 'large');
+
+const target = (name: string, v: unknown): number | undefined => {
+  if (v === undefined || (typeof v === 'number' && v >= 0 && v < Infinity)) return v;
+  throw new RangeError(
+    `fixContrast: ${name} must be a finite non-negative number, got ${typeof v === 'string' ? `"${v}"` : typeof v === 'number' ? v : typeof v}`
+  );
+};
+
 const a11y: Plugin = (ColordxClass) => {
-  ColordxClass.prototype.luminance = function (this: Colordx, precision = 4): number {
-    return round(wcagY(this), precision);
+  ColordxClass.prototype.luminance = function (this: Colordx, precision?: number | { precision?: number }): number {
+    return round(wcagY(this), precisionOf('luminance', precision, 4));
   };
 
   const pair = (method: string, fg: Colordx, input: AnyColor | Colordx): Colordx => {
@@ -158,26 +190,33 @@ const a11y: Plugin = (ColordxClass) => {
   ColordxClass.prototype.contrast = function (
     this: Colordx,
     color: AnyColor | Colordx = '#fff',
-    precision = 2
+    precision?: number | { precision?: number | undefined }
   ): number {
-    return round(wcagRatio(this, pair('contrast', this, color)), precision);
+    const p = precisionOf('contrast', precision, 2);
+    return floorTo(wcagRatio(this, pair('contrast', this, color)), p);
   };
 
   ColordxClass.prototype.apcaContrast = function (
     this: Colordx,
     background: AnyColor | Colordx = '#fff',
-    options: { precision?: number; space?: ApcaSpace } = {}
+    options?: number | ApcaOptions
   ): number {
-    const { precision = 1, space = 'srgb' } = options;
-    return round(apcaLc(this, pair('apcaContrast', this, background), space), precision);
+    const p = precisionOf('apcaContrast', options, 1, 'space');
+    const space =
+      options != null && typeof options === 'object'
+        ? pick('apcaContrast', 'space', options.space, 'srgb', 'p3')
+        : 'srgb';
+    return round(apcaLc(this, pair('apcaContrast', this, background), space), p);
   };
 
   ColordxClass.prototype.isReadableApca = function (
     this: Colordx,
     background: AnyColor | Colordx = '#fff',
-    options: { size?: 'normal' | 'large'; space?: ApcaSpace } = {}
+    options?: ReadableApcaOptions
   ): boolean {
-    const { size = 'normal', space = 'srgb' } = options;
+    const o = optionsOf<ReadableApcaOptions>('isReadableApca', options, 'size', 'space');
+    const size = sizeOf('isReadableApca', o.size);
+    const space = pick('isReadableApca', 'space', o.space, 'srgb', 'p3');
     const lc = Math.abs(apcaLc(this, pair('isReadableApca', this, background), space));
     return size === 'large' ? lc >= 60 : lc >= 75;
   };
@@ -196,9 +235,11 @@ const a11y: Plugin = (ColordxClass) => {
   ColordxClass.prototype.isReadable = function (
     this: Colordx,
     background: AnyColor | Colordx = '#fff',
-    options: { level?: 'AA' | 'AAA'; size?: 'normal' | 'large' } = {}
+    options?: ReadableOptions
   ): boolean {
-    const { level = 'AA', size = 'normal' } = options;
+    const o = optionsOf<ReadableOptions>('isReadable', options, 'level', 'size');
+    const level = pick('isReadable', 'level', o.level, 'AA', 'AAA');
+    const size = sizeOf('isReadable', o.size);
     const ratio = wcagRatio(this, pair('isReadable', this, background));
     if (level === 'AAA') return size === 'large' ? ratio >= 4.5 : ratio >= 7;
     return size === 'large' ? ratio >= 3 : ratio >= 4.5;
@@ -207,10 +248,12 @@ const a11y: Plugin = (ColordxClass) => {
   ColordxClass.prototype.fixContrast = function (
     this: Colordx,
     background: AnyColor | Colordx = '#fff',
-    options: FixContrastOptions = {}
+    options?: FixContrastOptions
   ): Colordx | null {
-    const { apca, space = 'srgb' } = options;
-    const wcag = options.wcag ?? (apca === undefined ? 4.5 : undefined);
+    const o = optionsOf<FixContrastOptions>('fixContrast', options, 'wcag', 'apca', 'space');
+    const apca = target('apca', o.apca);
+    const wcag = target('wcag', o.wcag) ?? (apca === undefined ? 4.5 : undefined);
+    const space = pick('fixContrast', 'space', o.space, 'srgb', 'p3');
     return fixContrast(ColordxClass, this, pair('fixContrast', this, background), wcag, apca, space);
   };
 

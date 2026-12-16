@@ -662,6 +662,10 @@ const expectRounded = (got: number, ref: number, d: number, label: string, slack
   if (!slack && !nearTie(ref, d)) expect(got, `${label}: ref ${ref}`).toBe(rnd(ref, d));
   else expect(Math.abs(got - ref), `${label}: ref ${ref}`).toBeLessThanOrEqual(0.5 * 10 ** -d + slack + 1e-9);
 };
+const expectFloored = (got: number, ref: number, d: number, label: string): void => {
+  const p = 10 ** d;
+  expect(got, `${label}: ref ${ref}`).toBe(Math.floor(ref * p + 1e-9) / p);
+};
 const hueDist = (a: number, b: number) => {
   const d = Math.abs(a - b) % 360;
   return Math.min(d, 360 - d);
@@ -1073,8 +1077,8 @@ describe('manipulation, mixing, contrast, difference, gamut mapping', () => {
     it(`contrast ${fg} on ${bg}: WCAG 2.x ratio (alpha composited)`, () => {
       const b = raw(bg);
       const ratio = wcagRatio(composite(), [b.r, b.g, b.b]);
-      expectRounded(colordx(fg).contrast(bg), ratio, 2, `${fg}/${bg}`);
-      expectRounded(colordx(fg).contrast(bg, 6), ratio, 6, `${fg}/${bg}@6`);
+      expectFloored(colordx(fg).contrast(bg), ratio, 2, `${fg}/${bg}`);
+      expectFloored(colordx(fg).contrast(bg, 6), ratio, 6, `${fg}/${bg}@6`);
     });
     it(`apcaContrast ${fg} on ${bg}: apca-w3 0.1.9`, () => {
       const b = raw(bg);
