@@ -1,5 +1,18 @@
 # @colordx/core
 
+## 7.6.0
+
+### Minor Changes
+
+- Move core into packages/core and the playground into apps/playground as a pnpm workspace ([2311be9](https://github.com/dkryaklin/colordx/commit/2311be9cf2d804fd38fdb4b436c90d50e66eaee7))
+- Move @colordx/gpu into packages/gpu, release core or gpu from one workflow, and point links at the moved core README ([bfa86db](https://github.com/dkryaklin/colordx/commit/bfa86db7c7a0735aa790d46853c5adb6cc300de3))
+- Split the core README into a short landing page and docs/ pages, run the examples in every page, and drop the Sponsors section ([01acec1](https://github.com/dkryaklin/colordx/commit/01acec18e23a8757eab056210ca99005c17ac4c0))
+- Point the core README at the new @colordx/cli ([6190cf0](https://github.com/dkryaklin/colordx/commit/6190cf03d73c9573a4e5c8418a9961cf118b77d6))
+- Add colorjs.io for parity tests and bump colord to 2.14, which keeps hex alpha through a round trip ([b1d456b](https://github.com/dkryaklin/colordx/commit/b1d456b8551251b9301379b2d4e189a3b6e6f274))
+- Let mix, tints, shades, tones and palette take a space and hue method, srgb, srgb-linear, oklab, oklch, lab or lch, and add average() for any number of weighted colors ([b6d8fa5](https://github.com/dkryaklin/colordx/commit/b6d8fa5c5b1763d156b3f4beff512b31dddda9cb))
+- Take the space of lighten, darken, saturate, desaturate, grayscale, rotate and harmonies as 'oklch' or { space }, and throw on an unknown space or option instead of silently working in HSL ([8508f9a](https://github.com/dkryaklin/colordx/commit/8508f9af745e603486ed2171a63bbfa130c88c74))
+- Round contrast() down so it agrees with isReadable(), read a11y level and size in any case with 'small' as normal, take precision as a number or { precision } in contrast, apcaContrast, luminance and delta, throw on unknown a11y options, and truncate a fractional precision ([f1e3b1c](https://github.com/dkryaklin/colordx/commit/f1e3b1cda056800a982c38df052a714d82a7d152))
+
 ## 7.5.0
 
 ### Minor Changes
