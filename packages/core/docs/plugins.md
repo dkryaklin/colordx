@@ -603,7 +603,7 @@ colordx('#ff0000').harmonies('double-split-complementary');  // [−30°, 0°, 3
 
 An unknown type throws a `RangeError` naming it.
 
-Harmonies rotate the HSL hue by default. Pass `{ space: 'oklch' }` to rotate in OKLCH, which gives every member the lightness and chroma of the base color. The members can leave sRGB, so map them when you need hex:
+Harmonies rotate the HSL hue by default. Pass `'oklch'` or `{ space: 'oklch' }` to rotate in OKLCH, which gives every member the lightness and chroma of the base color. The members can leave sRGB, so map them when you need hex:
 
 ```ts
 colordx('#ff0000').harmonies('triadic').map((c) => c.toHex()); // ['#ff0000', '#00ff00', '#0000ff']

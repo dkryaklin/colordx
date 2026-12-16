@@ -1,4 +1,5 @@
-import type { Colordx, Plugin, SpaceOption } from '../colordx.js';
+import { isOklch } from '../colordx.js';
+import type { Colordx, Plugin, SpaceName, SpaceOption } from '../colordx.js';
 
 type HarmonyType =
   | 'complementary'
@@ -11,7 +12,7 @@ type HarmonyType =
 
 declare module '@colordx/core' {
   interface Colordx {
-    harmonies(type?: HarmonyType, options?: SpaceOption): Colordx[];
+    harmonies(type?: HarmonyType, options?: SpaceName | SpaceOption): Colordx[];
   }
 }
 
@@ -29,11 +30,12 @@ const harmonies: Plugin = (ColordxClass) => {
   ColordxClass.prototype.harmonies = function (
     this: Colordx,
     type: HarmonyType = 'complementary',
-    options?: SpaceOption
+    options?: SpaceName | SpaceOption
   ): Colordx[] {
     const angles = Object.prototype.hasOwnProperty.call(HARMONIES, type) ? HARMONIES[type] : undefined;
     if (!angles) throw new RangeError(`harmonies: unknown type "${String(type)}"`);
-    return angles.map((degrees) => this.rotate(degrees, options));
+    const space = isOklch('harmonies', options) ? 'oklch' : undefined;
+    return angles.map((degrees) => this.rotate(degrees, space));
   };
 };
 

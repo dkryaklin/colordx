@@ -172,14 +172,14 @@ The same flag works on `.darken()` and `.desaturate()`.
 
 ### Working in OKLCH
 
-`lighten`, `darken`, `saturate`, `desaturate`, `grayscale` and `rotate` are HSL-based by default. Pass `{ space: 'oklch' }` to work in OKLCH instead, where equal steps look equal and a hue rotation keeps perceived lightness:
+`lighten`, `darken`, `saturate`, `desaturate`, `grayscale` and `rotate` are HSL-based by default. Pass `'oklch'` or `{ space: 'oklch' }` to work in OKLCH instead, where equal steps look equal and a hue rotation keeps perceived lightness. The option is checked: any other space, or an unknown key, throws rather than quietly falling back to HSL.
 
 ```ts
 colordx('#3498db').lighten(0.1, { space: 'oklch' }).toHex(); // '#58b8fd' — OKLCH L + 0.1
 colordx('#3498db').lighten(0.1, { space: 'oklch', relative: true }); // OKLCH L × 1.1
 colordx('#3498db').saturate(0.1, { space: 'oklch' }); // OKLCH C + 0.04 (0.1 of 0.4, the chroma CSS calls 100%)
 colordx('#3498db').saturate(0.1, { space: 'oklch', relative: true }); // OKLCH C × 1.1
-colordx('#3498db').rotate(120, { space: 'oklch' }).toHex(); // '#d26a89' — same lightness and chroma
+colordx('#3498db').rotate(120, 'oklch').toHex(); // '#d26a89' — same lightness and chroma
 colordx('#3498db').rotate(120).toHex(); // '#db3498' — the HSL rotation
 colordx('#3498db').grayscale({ space: 'oklch' }).toHex(); // '#909090' — keeps perceived lightness
 colordx('#3498db').grayscale().toHex(); // '#888888'

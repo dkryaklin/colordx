@@ -12,14 +12,36 @@ const _SENTINEL: unique symbol = Symbol();
 const OKLCH_CHROMA_REF = 0.4;
 
 /** Which model a manipulation works in. `'hsl'` is the default; `'oklch'` is perceptually even and may leave sRGB. */
+export type SpaceName = 'hsl' | 'oklch';
+
 export interface SpaceOption {
-  space?: 'hsl' | 'oklch';
+  space?: SpaceName | undefined;
 }
 
 /** Options of `lighten`, `darken`, `saturate` and `desaturate`. */
 export interface AdjustOptions extends SpaceOption {
-  relative?: boolean;
+  relative?: boolean | undefined;
 }
+
+const spaceOf = (method: string, options: unknown, relative?: boolean): boolean => {
+  let space = options;
+  if (options && typeof options === 'object') {
+    if (Array.isArray(options)) throw new TypeError(`${method}: options must be a space name or an object`);
+    for (const key in options) {
+      if (key !== 'space' && (key !== 'relative' || !relative))
+        throw new TypeError(`${method}: unknown option "${key}"`);
+    }
+    space = (options as SpaceOption).space;
+    if (space === undefined || space === 'hsl') return false;
+  }
+  if (space === 'oklch') return true;
+  throw new (typeof space === 'string' ? RangeError : TypeError)(`${method}: unknown space "${String(space)}"`);
+};
+
+/** Resolves a space option, given as a name or an object; true for OKLCh. Throws on anything it would otherwise ignore. */
+export const isOklch = (method: string, options: unknown, relative?: boolean): boolean =>
+  options != null && options !== 'hsl' && (options === 'oklch' || spaceOf(method, options, relative));
+
 const LAB3 = /* #__PURE__ */ new Float64Array(3);
 
 /** Immutable color value. Manipulation methods return a new `Colordx`. */
@@ -239,43 +261,53 @@ export class Colordx {
     return Colordx._make(oklchToRgbUnclamped({ l, c: value > 0 ? value : 0, h, alpha }));
   }
 
-  /** Adds `amount * 100` to HSL lightness, or multiplies it by `1 + amount` with `{ relative: true }`. `{ space: 'oklch' }` adds `amount` to OKLCh lightness instead. */
-  lighten(amount = 0.1, options?: AdjustOptions): Colordx {
-    if (options?.space === 'oklch') {
-      const { l, c, h, alpha } = rgbToOklch(this._rgb);
-      const newL = options.relative ? l * (1 + amount) : l + amount;
-      return Colordx._make(oklchToRgbUnclamped({ l: clamp(newL, 0, 1), c, h, alpha }));
-    }
-    const { h, s, l, alpha } = rgbToHslRaw(this._rgb);
-    const newL = options?.relative ? l * (1 + amount) : l + amount * 100;
-    return Colordx._make(hslToRgb({ h, s, l: clamp(newL, 0, 100), alpha }));
+  /** Adds `amount * 100` to HSL lightness, or multiplies it by `1 + amount` with `{ relative: true }`. `'oklch'` adds `amount` to OKLCh lightness instead. */
+  lighten(amount = 0.1, options?: SpaceName | AdjustOptions): Colordx {
+    return this._lighten('lighten', amount, options);
   }
 
   /** Inverse of `lighten`. */
-  darken(amount = 0.1, options?: AdjustOptions): Colordx {
-    return this.lighten(-amount, options);
+  darken(amount = 0.1, options?: SpaceName | AdjustOptions): Colordx {
+    return this._lighten('darken', -amount, options);
   }
 
-  /** Adds `amount * 100` to HSL saturation, or multiplies it by `1 + amount` with `{ relative: true }`. `{ space: 'oklch' }` adds `amount * 0.4` to OKLCh chroma instead. */
-  saturate(amount = 0.1, options?: AdjustOptions): Colordx {
-    if (options?.space === 'oklch') {
-      const { l, c, h, alpha } = rgbToOklch(this._rgb);
-      const newC = options.relative ? c * (1 + amount) : c + amount * OKLCH_CHROMA_REF;
-      return Colordx._make(oklchToRgbUnclamped({ l, c: newC > 0 ? newC : 0, h, alpha }));
-    }
-    const { h, s, l, alpha } = rgbToHslRaw(this._rgb);
-    const newS = options?.relative ? s * (1 + amount) : s + amount * 100;
-    return Colordx._make(hslToRgb({ h, s: clamp(newS, 0, 100), l, alpha }));
+  /** Adds `amount * 100` to HSL saturation, or multiplies it by `1 + amount` with `{ relative: true }`. `'oklch'` adds `amount * 0.4` to OKLCh chroma instead. */
+  saturate(amount = 0.1, options?: SpaceName | AdjustOptions): Colordx {
+    return this._saturate('saturate', amount, options);
   }
 
   /** Inverse of `saturate`. */
-  desaturate(amount = 0.1, options?: AdjustOptions): Colordx {
-    return this.saturate(-amount, options);
+  desaturate(amount = 0.1, options?: SpaceName | AdjustOptions): Colordx {
+    return this._saturate('desaturate', -amount, options);
   }
 
-  /** Drops HSL saturation to zero, or OKLCh chroma with `{ space: 'oklch' }`, which keeps perceived lightness. */
-  grayscale(options?: SpaceOption): Colordx {
-    return options?.space === 'oklch' ? this.chroma(0) : this.desaturate(1);
+  private _lighten(method: string, amount: number, options: SpaceName | AdjustOptions | undefined): Colordx {
+    const relative = !!(options as AdjustOptions | undefined)?.relative;
+    if (isOklch(method, options, true)) {
+      const { l, c, h, alpha } = rgbToOklch(this._rgb);
+      const newL = relative ? l * (1 + amount) : l + amount;
+      return Colordx._make(oklchToRgbUnclamped({ l: clamp(newL, 0, 1), c, h, alpha }));
+    }
+    const { h, s, l, alpha } = rgbToHslRaw(this._rgb);
+    const newL = relative ? l * (1 + amount) : l + amount * 100;
+    return Colordx._make(hslToRgb({ h, s, l: clamp(newL, 0, 100), alpha }));
+  }
+
+  private _saturate(method: string, amount: number, options: SpaceName | AdjustOptions | undefined): Colordx {
+    const relative = !!(options as AdjustOptions | undefined)?.relative;
+    if (isOklch(method, options, true)) {
+      const { l, c, h, alpha } = rgbToOklch(this._rgb);
+      const newC = relative ? c * (1 + amount) : c + amount * OKLCH_CHROMA_REF;
+      return Colordx._make(oklchToRgbUnclamped({ l, c: newC > 0 ? newC : 0, h, alpha }));
+    }
+    const { h, s, l, alpha } = rgbToHslRaw(this._rgb);
+    const newS = relative ? s * (1 + amount) : s + amount * 100;
+    return Colordx._make(hslToRgb({ h, s: clamp(newS, 0, 100), l, alpha }));
+  }
+
+  /** Drops HSL saturation to zero, or OKLCh chroma with `'oklch'`, which keeps perceived lightness. */
+  grayscale(options?: SpaceName | SpaceOption): Colordx {
+    return isOklch('grayscale', options) ? this.chroma(0) : this._saturate('grayscale', -1, undefined);
   }
 
   /** Inverts each RGB channel (255 − channel) of the sRGB-clipped color. */
@@ -284,10 +316,11 @@ export class Colordx {
     return Colordx._make({ r: 255 - r, g: 255 - g, b: 255 - b, alpha });
   }
 
-  /** Shifts the HSL hue by `amount` degrees (default 15), or the OKLCh hue with `{ space: 'oklch' }`. */
-  rotate(amount = 15, options?: SpaceOption): Colordx {
+  /** Shifts the HSL hue by `amount` degrees (default 15), or the OKLCh hue with `'oklch'`. */
+  rotate(amount = 15, options?: SpaceName | SpaceOption): Colordx {
+    const ok = isOklch('rotate', options);
     if (amount % 360 === 0) return this;
-    if (options?.space === 'oklch') {
+    if (ok) {
       const { l, c, h, alpha } = rgbToOklch(this._rgb);
       return Colordx._make(oklchToRgbUnclamped({ l, c, h: h + amount, alpha }));
     }
