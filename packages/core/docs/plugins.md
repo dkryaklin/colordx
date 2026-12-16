@@ -510,7 +510,7 @@ For protanopia and deuteranopia a partial severity uses Machado's own matrices, 
 
 ## mix plugin
 
-Color mixing in sRGB, Oklab and OKLCH, plus the tint, shade, tone and palette scales built on `.mix()`.
+Color mixing in sRGB, linear sRGB, Oklab, OKLCH, Lab and LCH, plus the tint, shade, tone and palette scales and a many-color `average()`.
 
 ```ts
 import mix from '@colordx/core/plugins/mix';
@@ -549,7 +549,38 @@ colordx('#ff0000').mixOklch('#0000ff', 0.5, { hue: 'decreasing' }); // hue only 
 colordx('#808080').mixOklch('#0000ff').toOklchString(3); // 'oklch(0.526 0.157 264.052)' — grey takes blue's hue
 ```
 
-`tints()`, `shades()`, `tones()` and `palette()` are built on `mix()`, so they blend in sRGB too.
+### Choosing the space
+
+`mix()` takes the space as a third argument, either a name or `{ space, hue }`. Spaces: `'srgb'` (default, `'rgb'` is an alias as in colord), `'srgb-linear'`, `'oklab'`, `'oklch'`, `'lab'` and `'lch'`. `lab` and `lch` need their plugins. `mixOklab()`, `mixOklch()` and `mixLab()` are shorthands for the same call.
+
+```ts
+colordx('#ff0000').mix('#0000ff', 0.5, 'oklab').toHex();                     // '#8c53a2'
+colordx('#ff0000').mix('#0000ff', 0.5, { space: 'oklch', hue: 'longer' });  // same as mixOklch(…, { hue: 'longer' })
+colordx('#000000').mix('#ffffff', 0.5, 'lab').toHex();                       // '#777777', needs extend([lab])
+```
+
+`tints()`, `shades()` and `tones()` take the same option as their second argument, `palette()` as its third. Without it they blend in sRGB.
+
+```ts
+colordx('#3498db').tints(5, 'oklch');
+colordx('#3498db').palette(5, '#e74c3c', { space: 'oklch', hue: 'longer' });
+```
+
+The option is checked, never ignored: an unknown space, an unknown option key, a hue method on a rectangular space or a space whose plugin isn't loaded all throw.
+
+### average
+
+`average()` is a named export of the plugin. It mixes any number of colors in one space, with optional weights, premultiplying by alpha like `color-mix()`. In OKLCH and LCH the hue is a circular mean over the chromatic colors, so greys don't pull it and red with blue averages to magenta, not green.
+
+```ts
+import { average } from '@colordx/core/plugins/mix';
+
+average(['#ff0000', '#0000ff']).toHex();                                 // '#800080'
+average(['#ff0000', '#00ff00', '#0000ff'], { space: 'oklab' }).toHex();  // '#869290'
+average(['#ff0000', '#0000ff'], { space: 'oklch', weights: [1, 3] });
+```
+
+Weights must be non-negative finite numbers, one per color, not all zero.
 
 ## harmonies plugin
 

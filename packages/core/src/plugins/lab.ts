@@ -1,11 +1,5 @@
-import {
-  deltaE2000,
-  labToXyzValues,
-  parseLabObject,
-  parseLabString,
-  rgbToLab,
-  rgbToLabD65,
-} from '../colorModels/lab.js';
+import { labToLinearSrgbInto } from '../channels.js';
+import { deltaE2000, parseLabObject, parseLabString, rgbToLab, rgbToLabD65 } from '../colorModels/lab.js';
 import {
   parseXyzD50String,
   parseXyzD65Object,
@@ -13,10 +7,11 @@ import {
   parseXyzObject,
   rgbToXyz,
   rgbToXyzD65,
-  xyzD50ToLinearSrgb,
 } from '../colorModels/xyz.js';
 import type { Colordx, Plugin } from '../colordx.js';
-import { clamp, fixedNotation, invalidColorError, mixWeight, round } from '../helpers.js';
+import { clamp, fixedNotation, invalidColorError, round } from '../helpers.js';
+import { mixIn, spaces } from '../interp.js';
+import type { ResolvedMix, SpaceAdapter } from '../interp.js';
 import type { AnyColor, ColorParser, LabColor, XyzColor, XyzD65Color } from '../types.js';
 
 declare module '@colordx/core' {
@@ -32,7 +27,26 @@ declare module '@colordx/core' {
   }
 }
 
+const LIN = new Float64Array(3);
+
+const labSpace: SpaceAdapter = {
+  polar: 0,
+  to: (out, rgb) => {
+    const { l, a, b } = rgbToLab(rgb);
+    out[0] = l;
+    out[1] = a;
+    out[2] = b;
+  },
+  from: (cls, l, a, b, alpha) => {
+    labToLinearSrgbInto(LIN, l, a, b);
+    return cls._makeFromLinearSrgb(LIN[0]!, LIN[1]!, LIN[2]!, alpha, false);
+  },
+};
+
+const LAB_MIX: ResolvedMix = { space: labSpace, hue: 'shorter' };
+
 const lab: Plugin = (ColordxClass, parsers, formatParsers) => {
+  spaces.lab = labSpace;
   ColordxClass.prototype.toLab = function (precision = 2) {
     const { l, a, b, alpha } = rgbToLab(this._rawRgb());
     return {
@@ -88,17 +102,8 @@ const lab: Plugin = (ColordxClass, parsers, formatParsers) => {
     return other;
   };
   ColordxClass.prototype.mixLab = function (this: Colordx, color: AnyColor | Colordx, ratio = 0.5): Colordx {
-    const lab2 = rgbToLab(pair('mixLab', this, color)._rawRgb());
-    const lab1 = rgbToLab(this._rawRgb());
-    const w = clamp(ratio, 0, 1);
-    const k = mixWeight(lab1.alpha, lab2.alpha, w);
-    const [x, y, z] = labToXyzValues(
-      lab1.l * (1 - k) + lab2.l * k,
-      lab1.a * (1 - k) + lab2.a * k,
-      lab1.b * (1 - k) + lab2.b * k
-    );
-    const [lr, lg, lb] = xyzD50ToLinearSrgb(x, y, z);
-    return ColordxClass._makeFromLinearSrgb(lr, lg, lb, round(lab1.alpha * (1 - w) + lab2.alpha * w, 3), false);
+    const other = pair('mixLab', this, color);
+    return mixIn(ColordxClass, LAB_MIX, this._rawRgb(), other._rawRgb(), clamp(ratio, 0, 1));
   };
   ColordxClass.prototype.delta = function (color: AnyColor | Colordx = '#fff', precision = 3) {
     const other = pair('delta', this, color);

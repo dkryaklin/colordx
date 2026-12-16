@@ -736,11 +736,10 @@ describe('option matrix — count and precision are caller input', () => {
   });
 
   it.each(['tints', 'shades', 'tones', 'palette'] as const)('%s(Infinity) throws a RangeError naming the method', (m) => {
-    expect(() => (colordx('#f00') as any)[m](Infinity, '#00f')).toThrow(
-      new RangeError(`${m}: count must be finite, got Infinity`)
-    );
-    expect((colordx('#f00') as any)[m](-Infinity, '#00f')).toEqual([]);
-    expect((colordx('#f00') as any)[m](NaN, '#00f')).toEqual([]);
+    const call = (n: number) => (m === 'palette' ? colordx('#f00').palette(n, '#00f') : colordx('#f00')[m](n));
+    expect(() => call(Infinity)).toThrow(new RangeError(`${m}: count must be finite, got Infinity`));
+    expect(call(-Infinity)).toEqual([]);
+    expect(call(NaN)).toEqual([]);
   });
 
   it.each([NaN, Infinity, 400, -1])('toOklch(%s) does not silently become black', (p) => {

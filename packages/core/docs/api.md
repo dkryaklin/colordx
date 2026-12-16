@@ -149,6 +149,7 @@ colordx('#ff0000').toOklchString(2);  // 'oklch(0.63 0.26 29.23)'
 .over('#fff')      // source-over composite of a translucent color onto a bg
 // With mix plugin loaded:
 .mix('#0000ff', 0.5)       // mix in sRGB space (CSS spec)
+.mix('#0000ff', 0.5, 'oklch') // or any of srgb, srgb-linear, oklab, oklch, lab, lch
 .mixOklab('#0000ff', 0.5)  // mix in Oklab space (perceptually uniform)
 .mixOklch('#0000ff', 0.5)  // mix in OKLCH space (keeps chroma, shorter hue arc)
 ```
