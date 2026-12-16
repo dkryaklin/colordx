@@ -44,9 +44,10 @@ const COMMANDS = [
   {
     title: 'Combine and generate',
     rows: [
-      ['mix <color> <other> [ratio]', '--in srgb, oklab, oklch or lab. --hue for the oklch path'],
+      ['mix <color> <other> [ratio]', '--in srgb, srgb-linear, oklab, oklch, lab or lch. --hue for oklch and lch'],
+      ['average <color> <others...>', 'the average, --in a space, --weights 1,2,…'],
       ['over <color> <background>', 'a translucent color composited over a background'],
-      ['tints <color> [count]', 'steps to white'],
+      ['tints <color> [count]', 'steps to white, --in a space'],
       ['shades <color> [count]', 'steps to black'],
       ['tones <color> [count]', 'steps to gray'],
       ['palette <color> <count> [target]', 'steps to a target color'],
@@ -133,7 +134,7 @@ export default function Cli() {
             code={`colordx convert '#3b82f6' --to hsl     # hsl(217.22 91.22% 59.8%)
 colordx lighten '#3b82f6' 0.1          # #6ca1f8
 colordx mix '#f00' '#00f' --in oklab   # #8c53a2
-colordx contrast '#777' '#fff'         # 4.48
+colordx contrast '#777' '#fff'         # 4.47
 colordx fix-contrast '#777' '#fff'     # #767676
 colordx to-gamut 'oklch(0.7 0.3 150)'  # #00c248`}
           />

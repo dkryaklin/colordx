@@ -35,9 +35,9 @@ export default function Harmonies({ S, setColor }) {
   // the HSL wheel lives on the sRGB cube, so it starts from the mapped color
   const seed = colordx({ l: S.l, c: S.c, h: S.h, alpha: 1 });
   const base = space === 'oklch' ? seed : seed.mapSrgb();
-  const colors = base.harmonies(mode, { space });
+  const colors = base.harmonies(mode, space);
   const hex = seed.mapSrgb().toHex();
-  const call = space === 'oklch' ? `harmonies('${mode}', { space: 'oklch' })` : `harmonies('${mode}')`;
+  const call = space === 'oklch' ? `harmonies('${mode}', 'oklch')` : `harmonies('${mode}')`;
   const out = colors.map((c) => `'${c.mapSrgb().toHex()}'`).join(', ');
 
   return (

@@ -1645,13 +1645,22 @@ code {
 
 .mix-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 14px;
   align-items: end;
 }
 
-.mix-hue .seg {
+.mix-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  margin-top: 14px;
+}
+
+.mix-row .seg {
   align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .mix-strip {

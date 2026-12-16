@@ -16,7 +16,15 @@ function Stop({ hex }) {
   );
 }
 
-const SPACES = [{ key: 'oklch', label: 'OKLCH' }, { key: 'oklab', label: 'OKLab' }, { key: 'srgb', label: 'sRGB' }];
+const SPACES = [
+  { key: 'oklch', label: 'OKLCH' },
+  { key: 'oklab', label: 'OKLab' },
+  { key: 'lch', label: 'LCH' },
+  { key: 'lab', label: 'Lab' },
+  { key: 'srgb-linear', label: 'Linear' },
+  { key: 'srgb', label: 'sRGB' },
+];
+const POLAR = { oklch: true, lch: true };
 const HUES = [
   { key: 'shorter', label: 'Shorter' },
   { key: 'longer', label: 'Longer' },
@@ -33,18 +41,15 @@ export default function Mixer({ hex }) {
   const a = colordx(hex);
   const b = colordx(target);
   const valid = b.isValid();
-  // an OKLCH arc between two sRGB colors can bulge outside sRGB, so its stops are gamut-mapped
-  const at = (t) =>
-    space === 'oklch' ? a.mixOklch(b, t, { hue }).mapSrgb() : space === 'oklab' ? a.mixOklab(b, t) : a.mix(b, t);
+  const polar = POLAR[space] === true;
+  const opts = polar && hue !== 'shorter' ? { space, hue } : space === 'srgb' ? undefined : space;
+  // a polar arc between two sRGB colors can bulge outside sRGB, so its stops are gamut-mapped
+  const at = (t) => (polar ? a.mix(b, t, opts).mapSrgb() : a.mix(b, t, opts));
   const stops = valid ? Array.from({ length: steps }, (_, i) => at(i / (steps - 1)).toHex()) : [];
-  const method = space === 'oklch' && hue !== 'shorter' ? `oklch ${hue} hue` : space;
+  const method = polar && hue !== 'shorter' ? `${space} ${hue} hue` : space;
   const gradient = valid ? `linear-gradient(in ${method} to right, ${hex}, ${b.toHex()})` : '';
-  const call =
-    space === 'oklch'
-      ? `mixOklch('${b.toHex()}', 0.5${hue === 'shorter' ? '' : `, { hue: '${hue}' }`}).mapSrgb()`
-      : space === 'oklab'
-        ? `mixOklab('${b.toHex()}', 0.5)`
-        : `mix('${b.toHex()}', 0.5)`;
+  const arg = opts === undefined ? '' : typeof opts === 'string' ? `, '${opts}'` : `, { space: '${space}', hue: '${hue}' }`;
+  const call = `mix('${b.toHex()}', 0.5${arg})${polar ? '.mapSrgb()' : ''}`;
   const code = valid ? `colordx('${hex}').${call}.toHex(); // '${at(0.5).toHex()}'` : '';
 
   return (
@@ -53,26 +58,28 @@ export default function Mixer({ hex }) {
         icon={<GitMerge size={13} />}
         eyebrow="Mix"
         title="Blend two colors"
-desc="Stops between the active color and a target. sRGB mixes like CSS did. OKLab keeps the path even, with no gray dip in the middle. OKLCH travels around the hue circle and keeps the chroma, in the direction you pick. Alpha is premultiplied like CSS color-mix(), so a fade to transparent keeps its hue."
+desc="Stops between the active color and a target, in any space CSS color-mix() takes. sRGB mixes like CSS did, linear sRGB like light does. OKLab and Lab keep the path even, with no gray dip in the middle. OKLCH and LCH travel around the hue circle and keep the chroma, in the direction you pick. Alpha is premultiplied like color-mix(), so a fade to transparent keeps its hue."
       />
       <div className="card mix-card">
         <div className="mix-controls">
           <ColorField label="Target" value={target} onChange={setTarget} />
           <div className="cf">
-            <label className="cf-label">Space</label>
-            <Segmented options={SPACES} value={space} onChange={setSpace} />
-          </div>
-          <div className="cf">
             <label className="cf-label">Stops · {steps}</label>
             <input type="range" className="rng-plain" min={3} max={12} step={1} value={steps} onChange={(e) => setSteps(+e.target.value)} aria-label="Stops" />
           </div>
         </div>
-        {space === 'oklch' && (
-          <div className="cf mix-hue">
-            <label className="cf-label">Hue direction</label>
-            <Segmented small options={HUES} value={hue} onChange={setHue} />
+        <div className="mix-row">
+          <div className="cf">
+            <label className="cf-label">Space</label>
+            <Segmented small options={SPACES} value={space} onChange={setSpace} />
           </div>
-        )}
+          {polar && (
+            <div className="cf">
+              <label className="cf-label">Hue direction</label>
+              <Segmented small options={HUES} value={hue} onChange={setHue} />
+            </div>
+          )}
+        </div>
         {valid ? (
           <>
             <div className="mix-strip">

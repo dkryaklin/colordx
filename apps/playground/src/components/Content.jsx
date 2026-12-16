@@ -46,7 +46,7 @@ import p3 from '@colordx/core/plugins/p3';
 
 extend([a11y, cvd, mix, p3]);
 
-colordx('#777').contrast('#fff')          // 4.48
+colordx('#777').contrast('#fff')          // 4.47
 colordx('#777').fixContrast('#fff')       // Colordx at 4.5, same hue
 colordx('#ff0000').toP3String()           // 'color(display-p3 0.9175 0.2003 0.1386)'
 colordx('#ff0000').mixOklch('#0000ff').mapSrgb().toHex()   // '#b700be'  like color-mix(in oklch)

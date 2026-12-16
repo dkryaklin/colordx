@@ -8,6 +8,7 @@ const USE_OPTS = [{ key: 'body', label: 'Body text' }, { key: 'large', label: 'L
 const LEVEL_OPTS = [{ key: 'AA', label: 'AA' }, { key: 'AAA', label: 'AAA' }];
 // the three dichromacies the gates use, plus full color blindness to look at
 const VIEW_TYPES = [...CVD_TYPES, 'achromatopsia'];
+const ratioText = (ratio, d) => (Math.floor(ratio * 10 ** d) / 10 ** d).toFixed(d);
 
 function Result({ r }) {
   if (!r) return <p className="empty">Both fields need a color.</p>;
@@ -16,7 +17,7 @@ function Result({ r }) {
     <div className="res">
       <div className="res-row">
         <span className="res-name">WCAG 2.2</span>
-        <span className="res-val">{r.ratio.toFixed(2)}<small> : 1</small></span>
+        <span className="res-val">{ratioText(r.ratio, 2)}<small> : 1</small></span>
         <span className="res-min">min {r.min.wcag}</span>
         <Badge ok={r.wcag}>{r.wcag ? 'pass' : 'fail'}</Badge>
       </div>
@@ -171,7 +172,7 @@ export default function ContrastChecker({ hex }) {
                   <div key={x.t} className="cvd-item" style={{ background: x.bg, color: x.fg }}>
                     <span className="cvd-type">{x.t}</span>
                     <span className="cvd-sample">Aa</span>
-                    <span className="cvd-num">{x.r.ratio.toFixed(1)} : 1</span>
+                    <span className="cvd-num">{ratioText(x.r.ratio, 1)} : 1</span>
                     {hit && <span className="cvd-warn">colors collapse</span>}
                   </div>
                 );
@@ -182,7 +183,7 @@ export default function ContrastChecker({ hex }) {
       </div>
       {valid && (
         <CodeBlock
-          code={`colordx('${a.toHex()}').contrast('${b.toHex()}');      // ${r.ratio.toFixed(2)}
+          code={`colordx('${a.toHex()}').contrast('${b.toHex()}');      // ${a.contrast(b)}
 colordx('${a.toHex()}').apcaContrast('${b.toHex()}');  // ${a.apcaContrast(b).toFixed(1)}
 colordx('${a.toHex()}').isReadable('${b.toHex()}', { level: '${level}'${use === 'large' ? ", size: 'large'" : ''} });  // ${r.wcag}
 colordx('${a.toHex()}').fixContrast('${b.toHex()}', { wcag: ${r.min.wcag}, apca: ${r.min.apca} });  // ${fixed ? `'${fixed}'` : r.result === 'pass' ? 'unchanged' : 'null'}
