@@ -1,6 +1,6 @@
 {
   "name": "@colordx/cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "colordx on the command line: convert, adjust, mix, map gamuts, check contrast and generate palettes, one command per @colordx/core method",
   "author": "Dmitrii Kriaklin",
   "license": "MIT",
