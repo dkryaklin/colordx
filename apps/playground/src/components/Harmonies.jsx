@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Blend } from 'lucide-react';
 import { colordx } from '../lib.js';
 import { f } from '../utils.js';
 import { SectionHead, Segmented, CodeBlock, useCopied } from './ui.jsx';
@@ -43,10 +42,8 @@ export default function Harmonies({ S, setColor }) {
   return (
     <>
       <SectionHead
-        icon={<Blend size={13} />}
-        eyebrow="Harmonies"
-        title="Rotate the hue"
-        desc="Seven classic schemes. In OKLCH, lightness and chroma stay put, so every color has the same weight. HSL is the classic wheel, where the same rotation can land much lighter or darker."
+        title="Harmonies"
+        desc="Seven classic schemes, rotated in OKLCH or HSL. In OKLCH the lightness and chroma stay put, so every color carries the same weight. On the HSL wheel the same rotation can land much lighter or darker."
         right={<Segmented small options={SPACES} value={space} onChange={setSpace} />}
       />
       <div className="card harm-wrap">

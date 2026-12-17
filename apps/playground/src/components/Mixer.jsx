@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { GitMerge } from 'lucide-react';
 import { colordx } from '../lib.js';
 import { SectionHead, Segmented, ColorField, CodeBlock, useCopied } from './ui.jsx';
 
@@ -55,9 +54,7 @@ export default function Mixer({ hex }) {
   return (
     <>
       <SectionHead
-        icon={<GitMerge size={13} />}
-        eyebrow="Mix"
-        title="Blend two colors"
+        title="Mix two colors"
 desc="Stops between the active color and a target, in any space CSS color-mix() takes. sRGB mixes like CSS did, linear sRGB like light does. OKLab and Lab keep the path even, with no gray dip in the middle. OKLCH and LCH travel around the hue circle and keep the chroma, in the direction you pick. Alpha is premultiplied like color-mix(), so a fade to transparent keeps its hue."
       />
       <div className="card mix-card">

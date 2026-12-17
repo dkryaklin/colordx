@@ -1,25 +1,19 @@
-import { Terminal, HelpCircle, Layers, Contrast, Palette, ArrowRight } from 'lucide-react';
 import { SectionHead, CodeBlock } from './ui.jsx';
 
 export function ToolsGrid() {
   const tools = [
-    { to: '/palette', icon: <Layers size={16} />, title: 'Palette', desc: 'A ramp, harmonies, and mixes from one seed. Export to CSS, Tailwind, or JSON.' },
-    { to: '/contrast', icon: <Contrast size={16} />, title: 'Contrast', desc: 'WCAG and APCA. Fix a pair. See it with color blindness. Keep status colors apart.' },
-    { to: '/theme', icon: <Palette size={16} />, title: 'Theme', desc: 'A light and dark theme from three seeds. Every pair checked. shadcn-ready.' },
+    { to: '/palette', title: 'Palette', desc: 'a ramp, harmonies and mixes from one seed, exported to CSS, Tailwind or JSON.' },
+    { to: '/contrast', title: 'Contrast', desc: 'WCAG and APCA scores for a pair, a fix that keeps the hue, and a color blindness check for status colors.' },
+    { to: '/theme', title: 'Theme', desc: 'light and dark themes from three seeds, with every text pair checked and shadcn variable names.' },
   ];
   return (
-    <div className="tools">
+    <ul className="tool-list">
       {tools.map((t) => (
-        <a key={t.to} href={t.to} className="tool">
-          <span className="tool-icon">{t.icon}</span>
-          <span className="tool-title">{t.title}</span>
-          <span className="tool-desc">{t.desc}</span>
-          <span className="tool-go">
-            Open <ArrowRight size={13} />
-          </span>
-        </a>
+        <li key={t.to}>
+          <a href={t.to}>{t.title}</a>: {t.desc}
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -59,10 +53,8 @@ rgbToOklch(parseHex('#ff0000'))              // unrounded { l, c, h, alpha }`;
   return (
     <>
       <SectionHead
-        icon={<Terminal size={13} />}
-        eyebrow="Library"
-        title="Use it in code"
-        desc="9.2 KB gzipped. Zero dependencies. Typed. Tree-shakeable. Plugins add what you need and nothing else."
+        title="Use the library"
+        desc="@colordx/core is 9.2 KB gzipped, has no dependencies, ships its own types and tree-shakes. Plugins add the rest, one import each."
       />
       <div className="gs-steps">
         <div className="gs-step">
@@ -93,7 +85,7 @@ rgbToOklch(parseHex('#ff0000'))              // unrounded { l, c, h, alpha }`;
         <a href="https://github.com/dkryaklin/colordx/blob/main/packages/core/docs/migrating-from-tinycolor2.md" target="_blank" rel="noopener noreferrer">
           From tinycolor2 ↗
         </a>
-        <a href="/cli">Command line →</a>
+        <a href="/cli">Command line</a>
       </div>
     </>
   );
@@ -101,24 +93,24 @@ rgbToOklch(parseHex('#ff0000'))              // unrounded { l, c, h, alpha }`;
 
 export function Faq() {
   const items = [
-    ['What is OKLCH?', 'A color space where equal steps look equal. L is lightness, C is chroma, H is hue. Change one and the others hold. HSL cannot do that.'],
-    ['Why not HSL?', 'HSL lightness is not perceptual. Yellow at 50% is bright, blue at 50% is dark. OKLCH fixes that, so ramps and themes come out even.'],
-    ['What is gamut?', 'The set of colors a screen can show. sRGB is the base. P3 is wider. OKLCH can describe colors outside both. The picker shows where the edges are.'],
-    ['Clip or map?', 'toHex() clips, like a browser. mapSrgb() reduces chroma and keeps hue and lightness, per CSS Color 4. Use it for tokens and palettes.'],
-    ['WCAG or APCA?', 'WCAG 2.2 is the law in most places. APCA is the better model and a WCAG 3 candidate. Check both. The tools here do.'],
+    ['What is OKLCH?', 'A color space where equal steps look equal. L is lightness, C is chroma and H is hue, and changing one leaves the other two where they were, which HSL cannot do.'],
+    ['Why not HSL?', 'HSL lightness is not perceptual: yellow at 50% is bright and blue at 50% is dark. OKLCH lightness matches what you see, so ramps and themes come out even.'],
+    ['What is gamut?', 'The set of colors a screen can show. sRGB is the baseline and P3 is wider, but OKLCH can describe colors outside both. The picker charts show where the edges are.'],
+    ['Clip or map?', 'toHex() clips, the way a browser does. mapSrgb() lowers chroma and keeps hue and lightness, as CSS Color 4 specifies, which is what you want for tokens and palettes.'],
+    ['WCAG or APCA?', 'WCAG 2.2 is what most accessibility law refers to. APCA models perception better and is a candidate for WCAG 3. The contrast and theme tools here check both.'],
     ['Which formats?', 'Core: HEX, RGB, HSL, OKLab, OKLCH. Plugins: HWB, HSV, OKHSL, OKHSV, Lab, LCH, XYZ, CMYK, P3, Rec.2020, A98, ProPhoto, linear sRGB, names, contrast, color blindness, mixing.'],
   ];
   return (
     <>
-      <SectionHead icon={<HelpCircle size={13} />} eyebrow="FAQ" title="Short answers" />
-      <div className="faq-grid">
+      <SectionHead title="FAQ" />
+      <dl className="faq">
         {items.map(([q, a]) => (
           <div key={q} className="faq-item">
-            <h3 className="faq-q">{q}</h3>
-            <p className="faq-a">{a}</p>
+            <dt className="faq-q">{q}</dt>
+            <dd className="faq-a">{a}</dd>
           </div>
         ))}
-      </div>
+      </dl>
     </>
   );
 }

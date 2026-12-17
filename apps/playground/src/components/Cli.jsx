@@ -89,9 +89,7 @@ export function CliCommands() {
   return (
     <>
       <SectionHead
-        icon={<ListTree size={13} />}
-        eyebrow="Reference"
-        title="Every command"
+        title="Commands"
         desc="One per @colordx/core method. colordx --help prints this list, and colordx <command> --help shows the options of one."
       />
       <div className="cmds">
@@ -116,9 +114,7 @@ export default function Cli() {
     <>
       <SectionHead
         as="h1"
-        icon={<Terminal size={13} />}
-        eyebrow="CLI"
-        title="colordx in your terminal"
+        title="Command line"
         desc="@colordx/cli puts the library on the command line, one command per method. Convert, adjust, mix, map gamuts, measure contrast and build palettes in a script, a pipe, or CI."
       />
       <div className="cli-grid">

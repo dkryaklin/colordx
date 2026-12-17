@@ -1,4 +1,3 @@
-import { SlidersHorizontal } from 'lucide-react';
 import { colordx } from '../lib.js';
 import { clamp, f } from '../utils.js';
 import { SectionHead } from './ui.jsx';
@@ -63,10 +62,8 @@ export default function Adjust({ S, setColor }) {
   return (
     <>
       <SectionHead
-        icon={<SlidersHorizontal size={13} />}
-        eyebrow="Adjust"
-        title="Shift one channel"
-        desc="Steps in OKLCH. Equal steps look equal, and grayscale keeps the lightness. Mixes run in OKLab. Click a swatch to use it."
+        title="Adjust one channel"
+        desc="Each row steps one OKLCH channel, so equal steps look equal and grayscale keeps the lightness. The mix row blends in OKLab. Click a swatch to make it the active color."
       />
       <div className="manip-grid">
         <Row label="Lightness" items={light} onSelect={onSelect} />

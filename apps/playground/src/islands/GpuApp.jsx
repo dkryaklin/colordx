@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Cpu, Grid3x3, Code2, Pause, Play } from 'lucide-react';
+import { Pause, Play } from 'lucide-react';
 import { createChartRenderer } from '@colordx/gpu';
 import { useColor } from '../color-state.jsx';
 import { colordx } from '../lib.js';
@@ -317,9 +317,7 @@ function Multiples({ S, setS, gamut }) {
     <>
       <SectionHead
         as="h1"
-        icon={<Grid3x3 size={13} />}
-        eyebrow="Small multiples"
-        title="The whole gamut at once"
+        title="OKLCH gamut slices"
         desc={`OKLCH cut into ${count} slices, each one its own renderer. Click a slice to take its color.`}
         right={
           <>
@@ -344,24 +342,9 @@ function Stats({ charts }) {
     return () => frame.listeners.delete(setLast);
   }, []);
   return (
-    <div className="gpu-stats">
-      <div className="gpu-stat">
-        <b>{charts}</b>
-        <span>live charts on this page</span>
-      </div>
-      <div className="gpu-stat">
-        <b>1</b>
-        <span>hidden WebGL context</span>
-      </div>
-      <div className="gpu-stat">
-        <b>{last.count}</b>
-        <span>charts in the last repaint</span>
-      </div>
-      <div className="gpu-stat">
-        <b>{last.ms.toFixed(1)} ms</b>
-        <span>to paint them</span>
-      </div>
-    </div>
+    <p className="gpu-stats">
+      <b>{charts}</b> live charts on this page. The last repaint drew <b>{last.count}</b> of them in <b>{last.ms.toFixed(1)} ms</b>.
+    </p>
   );
 }
 
@@ -433,9 +416,7 @@ export default function GpuApp() {
       <ActiveBar />
       <section className="section" id="wall">
         <SectionHead
-          icon={<Cpu size={13} />}
-          eyebrow="@colordx/gpu"
-          title="One color, eighteen charts"
+          title="Six color models, three planes each"
           desc="The active color in six color models, three planes each. The color drifts on its own; drag in any chart to take over and the other seventeen follow. Every chart is its own renderer, and all of them draw with one hidden WebGL context."
           right={
             <>
@@ -457,9 +438,7 @@ export default function GpuApp() {
       </section>
       <section className="section" id="code">
         <SectionHead
-          icon={<Code2 size={13} />}
-          eyebrow="How"
-          title="A renderer per canvas"
+          title="How it works"
           desc="A browser allows about sixteen WebGL contexts on a page. These charts share one, and each copies its frame onto a plain 2D canvas, so the count is not a limit and the marker is drawn with the ordinary canvas API."
         />
         <CodeBlock code={CODE} lang="js" />

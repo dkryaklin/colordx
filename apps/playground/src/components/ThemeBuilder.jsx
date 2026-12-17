@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Palette, Sun, Moon } from 'lucide-react';
+import { Sun, Moon } from 'lucide-react';
 import { colordx } from '../lib.js';
 import { defaultNeutral, solveTheme, themeToCss, themeToJson, themeToTailwind, ROLES } from '../theme.js';
 import { SectionHead, Segmented, ColorField, ExportBlock, Badge, useCopied } from './ui.jsx';
@@ -92,10 +92,8 @@ export default function ThemeBuilder({ hex }) {
     <>
       <SectionHead
         as="h1"
-        icon={<Palette size={13} />}
-        eyebrow="Theme"
-        title="Build a theme"
-        desc="Three seeds in. Nineteen roles out, in light and dark. Every text color is moved until it passes WCAG and APCA on its background. Dark is solved, not inverted."
+        title="Theme builder"
+        desc="Three seed colors give nineteen roles in light and dark. Every text color is moved until it passes WCAG and APCA on its background, and the dark theme is solved on its own rather than inverted."
         right={<Segmented small options={LEVEL_OPTS} value={level} onChange={setLevel} />}
       />
       <div className="theme-grid">

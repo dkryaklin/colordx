@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { CircleAlert } from 'lucide-react';
 import { colordx } from '../lib.js';
 import { CVD_TYPES, THRESHOLDS } from '../a11y.js';
 import { SectionHead, ColorField, Badge } from './ui.jsx';
@@ -19,10 +18,8 @@ export default function StatusSet() {
   return (
     <>
       <SectionHead
-        icon={<CircleAlert size={13} />}
-        eyebrow="Status colors"
-        title="Keep them apart"
-        desc={`Success, warning, and error must stay distinct for every viewer. Each pair is simulated for the three types. ΔE under ${d} means they look the same.`}
+        title="Status colors"
+        desc={`Success, warning and error have to stay distinct for every viewer. Each pair is simulated for the three types of color blindness, and a ΔE under ${d} means the two look the same.`}
       />
       <div className="card status-card">
         <div className="status-fields">

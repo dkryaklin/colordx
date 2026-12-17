@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Layers } from 'lucide-react';
 import { colordx } from '../lib.js';
 import { buildScale, scaleToCss, scaleToJson, scaleToTailwind } from '../scale.js';
 import { check } from '../a11y.js';
@@ -45,10 +44,8 @@ export default function Scale({ hex }) {
     <>
       <SectionHead
         as="h1"
-        icon={<Layers size={13} />}
-        eyebrow="Scale"
-        title="Build a ramp"
-        desc="Eleven steps from the active color, 50 to 950. Same shape as Tailwind. Each step shows its WCAG ratio on white and on black. 4.5 passes AA for text."
+        title="Color ramp"
+        desc="Eleven steps from the active color, numbered 50 to 950 like Tailwind. Each step shows its WCAG ratio on white and on black; 4.5 is the AA minimum for body text."
       />
       <div className="card scale-card">
         <div className="scale-row">

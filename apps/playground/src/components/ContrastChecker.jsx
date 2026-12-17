@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Contrast, ArrowLeftRight, Wand2, Eye } from 'lucide-react';
+import { ArrowLeftRight, Wand2, Eye } from 'lucide-react';
 import { colordx } from '../lib.js';
 import { check, fix, fixBg, CVD_TYPES, collapses } from '../a11y.js';
 import { SectionHead, Segmented, ColorField, Badge, CodeBlock } from './ui.jsx';
@@ -79,10 +79,8 @@ export default function ContrastChecker({ hex }) {
     <>
       <SectionHead
         as="h1"
-        icon={<Contrast size={13} />}
-        eyebrow="Contrast"
-        title="Check a pair"
-        desc="Text on a background. WCAG 2.2 and APCA, both at once. A fix moves lightness until the pair passes and keeps the hue."
+        title="Contrast checker"
+        desc="Text on a background, scored with WCAG 2.2 and APCA side by side. A fix moves the lightness until the pair passes and leaves the hue alone."
         right={
           <>
             <Segmented small options={USE_OPTS} value={use} onChange={setUse} />

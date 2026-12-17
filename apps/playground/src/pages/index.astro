@@ -1,5 +1,4 @@
 ---
-import { Pipette, Wrench } from 'lucide-react';
 import Layout from '../layouts/Layout.astro';
 import SectionHead from '../components/SectionHead.astro';
 import Picker from '../islands/Picker.jsx';
@@ -16,10 +15,8 @@ import { ToolsGrid, GettingStarted, Faq } from '../components/Content.jsx';
   <section class="workstation" id="picker">
     <SectionHead
       as="h1"
-      icon={Pipette}
-      eyebrow="OKLCH picker"
-      title="Pick a color"
-      desc="Drag a chart. Each one sets two channels. Or paste any CSS color. Every format below is one click to copy."
+      title="OKLCH color picker"
+      desc="Drag in a chart to set two channels at once, or paste any CSS color. Click a format to copy it."
     />
     <Picker client:only="react" />
   </section>
@@ -30,10 +27,8 @@ import { ToolsGrid, GettingStarted, Faq } from '../components/Content.jsx';
 
   <section class="section" id="tools">
     <SectionHead
-      icon={Wrench}
-      eyebrow="Tools"
-      title="Take it further"
-      desc="The active color follows you to every page."
+      title="Other tools"
+      desc="The active color carries over to each of them."
     />
     <ToolsGrid />
   </section>
