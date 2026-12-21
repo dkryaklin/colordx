@@ -105,6 +105,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:package": "node scripts/check-package.mjs",
     "test:types": "tsc --noEmit -p tsconfig.tests.json",
     "test:mutate": "stryker run",
     "knip": "knip",

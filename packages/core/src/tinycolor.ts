@@ -2,7 +2,7 @@ import { parseHex, toHexByte } from './colorModels/hex.js';
 import { hslToRgb, rgbToHslRaw } from './colorModels/hsl.js';
 import { hsvToRgb, rgbToHsvRaw } from './colorModels/hsv.js';
 import { Colordx } from './colordx.js';
-import { ANGLE_UNITS, clamp, isObject } from './helpers.js';
+import { ANGLE_UNITS, clamp, isColordx, isObject } from './helpers.js';
 import { NAMES } from './plugins/names.js';
 import { byteToLinear } from './transfer.js';
 import type { RgbColor } from './types.js';
@@ -235,7 +235,7 @@ class TinyColor {
       this._gradientType = color._gradientType;
       return;
     }
-    const p = color instanceof Colordx ? fromColordx(color) : parseInput(color);
+    const p = isColordx(color) ? fromColordx(new Colordx(color)) : parseInput(color);
     this._c = new Colordx(p.rgb);
     this._a = p.rgb.alpha;
     this._ok = p.ok;

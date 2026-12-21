@@ -3,7 +3,7 @@ import { hslToRgb, rgbToHslRaw } from './colorModels/hsl.js';
 import { linearSrgbToOklabInto, rgbToOklab } from './colorModels/oklab.js';
 import { OKLCH_ACHROMATIC, oklchToRgbUnclamped, rgbToOklch } from './colorModels/oklch.js';
 import { toGamutSrgbRaw } from './gamut.js';
-import { clamp, fixedNotation, invalidColorError, round, round3, toByte } from './helpers.js';
+import { clamp, fixedNotation, invalidColorError, isColordx, round, round3, toByte } from './helpers.js';
 import { parse, parsers, pluginFormatParsers } from './parse.js';
 import { byteToLinear, srgbFromLinear } from './transfer.js';
 import type { AnyColor, ColorFormat, ColorParser, HslColor, OklabColor, OklchColor, RgbColor } from './types.js';
@@ -44,6 +44,18 @@ export const isOklch = (method: string, options: unknown, relative?: boolean): b
 
 const LAB3 = /* #__PURE__ */ new Float64Array(3);
 
+/** Reads an instance made by another loaded copy of the library, such as the CommonJS build next to the ESM one. */
+const fromOtherCopy = (input: unknown): RgbColor | null => {
+  try {
+    if (!isColordx(input) || !input.isValid()) return null;
+    const { r, g, b } = input._rawRgb();
+    const alpha = input.alpha();
+    return [r, g, b, alpha].every(Number.isFinite) ? { r, g, b, alpha } : null;
+  } catch {
+    return null;
+  }
+};
+
 /** Immutable color value. Manipulation methods return a new `Colordx`. */
 export class Colordx {
   private readonly _rgb: RgbColor;
@@ -58,7 +70,7 @@ export class Colordx {
       this._rgb = input._rgb;
       return;
     } else {
-      const parsed = parse(input);
+      const parsed = parse(input) ?? fromOtherCopy(input);
       this._valid = parsed !== null;
       this._rgb = parsed ?? { r: 0, g: 0, b: 0, alpha: 1 };
     }
