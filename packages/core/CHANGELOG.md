@@ -1,5 +1,11 @@
 # @colordx/core
 
+## 7.6.1
+
+### Patch Changes
+
+- Make require() of every plugin return the plugin with .default and its named exports, accept a Colordx from another copy of the library, and test the packed package in CI ([40a5041](https://github.com/dkryaklin/colordx/commit/40a50416e8f3def8ed0988c697aadd518cc1694f))
+
 ## 7.6.0
 
 ### Minor Changes
