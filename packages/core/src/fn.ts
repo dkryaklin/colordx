@@ -18,15 +18,34 @@ export { oklchToRgb, parseOklchObject, parseOklchString, rgbToOklch } from './co
 export { okhslToRgb, parseOkhslObject, parseOkhslString, rgbToOkhsl } from './colorModels/okhsl.js';
 export { okhsvToRgb, parseOkhsvObject, parseOkhsvString, rgbToOkhsv } from './colorModels/okhsv.js';
 export { NAMES, parseNameString } from './plugins/names.js';
+export { parseLabObject, parseLabString } from './colorModels/lab.js';
+export { parseLchObject, parseLchString } from './colorModels/lch.js';
+export { parseXyzD50String, parseXyzD65Object, parseXyzD65String, parseXyzObject } from './colorModels/xyz.js';
+export { parseCmykObject, parseCmykString } from './colorModels/cmyk.js';
+export { parseSrgbLinearObject, parseSrgbLinearString } from './colorModels/srgb-linear.js';
+export { parseP3Object, parseP3String } from './colorModels/p3.js';
+export { parseA98Object, parseA98String } from './colorModels/a98rgb.js';
+export { parseProphotoObject, parseProphotoString } from './colorModels/prophoto.js';
+export { parseRec2020Object, parseRec2020String } from './colorModels/rec2020.js';
 export type {
+  A98Color,
   AnyColor,
+  CmykColor,
   ColorParser,
   HslColor,
   HsvColor,
   HwbColor,
+  LabColor,
+  LchColor,
   OkhslColor,
   OkhsvColor,
   OklabColor,
   OklchColor,
+  P3Color,
+  ProPhotoColor,
+  Rec2020Color,
   RgbColor,
+  SrgbLinearColor,
+  XyzColor,
+  XyzD65Color,
 } from './types.js';
