@@ -1,7 +1,14 @@
+import Color from 'colorjs.io';
 import { describe, expect, it } from 'vitest';
 import * as fn from '../src/fn.js';
-import { colordx, extend } from '../src/index.js';
+import { Colordx, colordx, extend, inGamutSrgb } from '../src/index.js';
+import lab from '../src/plugins/lab.js';
 import names from '../src/plugins/names.js';
+import { inGamutP3 } from '../src/plugins/p3.js';
+import { inGamutRec2020 } from '../src/plugins/rec2020.js';
+
+const LabColordx = class extends Colordx {};
+lab(LabColordx, [], []);
 
 const INPUTS = [
   '#f00',
@@ -67,6 +74,50 @@ describe('@colordx/core/fn', () => {
     expect(fn.rgbToOklch(rgb).l).toBeCloseTo(c.toOklch().l, 5);
   });
 
+  it('color-space converters keep channels and alpha unrounded', () => {
+    const rgb = { r: 12.3456789, g: 45.6789123, b: 200.123456, alpha: 0.123456 };
+    const back = [
+      fn.cmykToRgb(fn.rgbToCmyk(rgb)),
+      fn.labToRgb(fn.rgbToLab(rgb)),
+      fn.lchToRgb(fn.rgbToLch(rgb)),
+      fn.xyzToRgb(fn.rgbToXyz(rgb)),
+      fn.xyzD65ToRgb(fn.rgbToXyzD65(rgb)),
+      fn.p3ToRgb(fn.rgbToP3(rgb)),
+    ];
+    for (const b of back) {
+      expect(b.r).toBeCloseTo(rgb.r, 8);
+      expect(b.alpha).toBe(rgb.alpha);
+    }
+  });
+
+  it('color-space converters round-trip wide-gamut colors', () => {
+    const rgb = fn.parse('oklch(0.7 0.35 140)')!;
+    const roundTrips = [
+      fn.labToRgb(fn.rgbToLab(rgb)),
+      fn.lchToRgb(fn.rgbToLch(rgb)),
+      fn.xyzToRgb(fn.rgbToXyz(rgb)),
+      fn.xyzD65ToRgb(fn.rgbToXyzD65(rgb)),
+      fn.srgbLinearToRgb(fn.rgbToSrgbLinear(rgb)),
+      fn.p3ToRgb(fn.rgbToP3(rgb)),
+      fn.a98ToRgb(fn.rgbToA98(rgb)),
+      fn.prophotoToRgb(fn.rgbToProphoto(rgb)),
+      fn.rec2020ToRgb(fn.rgbToRec2020(rgb)),
+    ];
+    for (const back of roundTrips) {
+      expect(back.r).toBeCloseTo(rgb.r, 8);
+      expect(back.g).toBeCloseTo(rgb.g, 8);
+      expect(back.b).toBeCloseTo(rgb.b, 8);
+    }
+  });
+
+  it('cmyk clamps to sRGB in both directions', () => {
+    const green = fn.parseP3String('color(display-p3 0 1 0)')!;
+    expect(fn.rgbToCmyk(green)).toEqual({ c: 100, m: 0, y: 100, k: 0, alpha: 1 });
+    expect(fn.cmykToRgb({ c: 150, m: -20, y: 30, k: 0, alpha: 2 })).toEqual(
+      fn.cmykToRgb({ c: 100, m: 0, y: 30, k: 0, alpha: 1 })
+    );
+  });
+
   it('converters return a new object on every call', () => {
     const red = fn.rgbToHsl({ r: 255, g: 0, b: 0, alpha: 1 });
     const blue = fn.rgbToHsl({ r: 0, g: 0, b: 255, alpha: 1 });
@@ -94,6 +145,26 @@ describe('@colordx/core/fn', () => {
       [fn.parseOklchString, 'oklch(1 0 0)', '#ffffff'],
       [fn.parseOklchObject, { l: 1, c: 0, h: 0 }, '#ffffff'],
       [fn.parseNameString, 'Lime', '#00ff00'],
+      [fn.parseLabString, 'lab(100 0 0)', '#ffffff'],
+      [fn.parseLabObject, { l: 100, a: 0, b: 0, colorSpace: 'lab' }, '#ffffff'],
+      [fn.parseLchString, 'lch(100 0 0)', '#ffffff'],
+      [fn.parseLchObject, { l: 100, c: 0, h: 0, colorSpace: 'lch' }, '#ffffff'],
+      [fn.parseXyzD65String, 'color(xyz-d65 0.9505 1 1.089)', '#ffffff'],
+      [fn.parseXyzD65Object, { x: 95.047, y: 100, z: 108.883, colorSpace: 'xyz-d65' }, '#ffffff'],
+      [fn.parseXyzD50String, 'color(xyz-d50 0.9642 1 0.8251)', '#ffffff'],
+      [fn.parseXyzObject, { x: 96.422, y: 100, z: 82.521 }, '#ffffff'],
+      [fn.parseCmykString, 'device-cmyk(1 0 1 0)', '#00ff00'],
+      [fn.parseCmykObject, { c: 100, m: 0, y: 100, k: 0 }, '#00ff00'],
+      [fn.parseSrgbLinearString, 'color(srgb-linear 0 1 0)', '#00ff00'],
+      [fn.parseSrgbLinearObject, { r: 0, g: 1, b: 0, colorSpace: 'srgb-linear' }, '#00ff00'],
+      [fn.parseP3String, 'color(display-p3 1 1 1)', '#ffffff'],
+      [fn.parseP3Object, { r: 1, g: 1, b: 1, colorSpace: 'display-p3' }, '#ffffff'],
+      [fn.parseA98String, 'color(a98-rgb 1 1 1)', '#ffffff'],
+      [fn.parseA98Object, { r: 1, g: 1, b: 1, colorSpace: 'a98-rgb' }, '#ffffff'],
+      [fn.parseProphotoString, 'color(prophoto-rgb 1 1 1)', '#ffffff'],
+      [fn.parseProphotoObject, { r: 1, g: 1, b: 1, colorSpace: 'prophoto-rgb' }, '#ffffff'],
+      [fn.parseRec2020String, 'color(rec2020 1 1 1)', '#ffffff'],
+      [fn.parseRec2020Object, { r: 1, g: 1, b: 1, colorSpace: 'rec2020' }, '#ffffff'],
     ];
     for (const [parser, input, hex] of cases) {
       expect(fn.rgbToHex(parser(input)!)).toBe(hex);
@@ -116,6 +187,81 @@ describe('@colordx/core/fn', () => {
     expect(parse('red')).toEqual({ r: 255, g: 0, b: 0, alpha: 1 });
     expect(parse({ h: 0, s: 100, v: 100, a: 0.5 })).toEqual({ r: 255, g: 0, b: 0, alpha: 0.5 });
     expect(parse('oklch(0.5 0.1 30)')).toBeNull();
+  });
+
+  it('deltaE2000 matches delta() by default and Color.js on D50 Lab, weights included', () => {
+    const hexes = ['#ef4444', '#10b981', '#3b82f6', '#2563eb', '#f8fafc', '#0000ff', '#000000', '#ffffff'];
+    const weights = { kL: 2, kC: 1.5, kH: 0.5 };
+    for (const a of hexes) {
+      for (const b of hexes) {
+        const [x, y] = [fn.parseHex(a)!, fn.parseHex(b)!];
+        expect(fn.deltaE2000(x, y) / 100).toBeCloseTo(new LabColordx(a).delta(b, 12), 10);
+        expect(fn.deltaE2000(x, y, { white: 'd50' })).toBeCloseTo(new Color(a).deltaE2000(b), 2);
+        expect(fn.deltaE2000(x, y, { ...weights, white: 'd50' })).toBeCloseTo(new Color(a).deltaE2000(b, weights), 2);
+      }
+    }
+    // @ts-expect-error unknown white point
+    expect(() => fn.deltaE2000(fn.parseHex('#000')!, fn.parseHex('#fff')!, { white: 'a' })).toThrow(RangeError);
+  });
+
+  it.each([
+    ['toGamutSrgb', fn.rgbToSrgbLinear],
+    ['toGamutP3', fn.rgbToP3],
+    ['toGamutRec2020', fn.rgbToRec2020],
+    ['toGamutA98', fn.rgbToA98],
+    ['toGamutProphoto', fn.rgbToProphoto],
+  ] as const)('%s fits a color into its gamut, unrounded, and returns one that fits as is', (name, toSpace) => {
+    for (const css of ['oklch(0.7 0.45 140)', 'oklch(0.5 0.4 180)', 'oklch(0.6 0.45 30 / 0.123456789)']) {
+      const rgb = fn.parse(css)!;
+      const before = { ...rgb };
+      const mapped = fn[name](rgb);
+      expect(rgb).toEqual(before);
+      expect(mapped).not.toBe(rgb);
+      expect(mapped.alpha).toBe(rgb.alpha);
+      const { r, g, b } = toSpace(mapped);
+      for (const v of [r, g, b]) {
+        expect(v).toBeGreaterThan(-1e-6);
+        expect(v).toBeLessThan(1 + 1e-6);
+      }
+      expect(fn.rgbToOklch(mapped).l).toBeCloseTo(fn.rgbToOklch(rgb).l, 1);
+    }
+    const red = fn.parse('#f00')!;
+    expect(fn[name](red)).toBe(red);
+  });
+
+  it.each([
+    ['inGamutSrgb', 'toGamutSrgb', fn.rgbToSrgbLinear],
+    ['inGamutP3', 'toGamutP3', fn.rgbToP3],
+    ['inGamutRec2020', 'toGamutRec2020', fn.rgbToRec2020],
+    ['inGamutA98', 'toGamutA98', fn.rgbToA98],
+    ['inGamutProphoto', 'toGamutProphoto', fn.rgbToProphoto],
+  ] as const)('%s says whether every channel fits, and %s makes it true', (inGamut, toGamut, toSpace) => {
+    const seen = new Set<boolean>();
+    for (let l = 0.05; l < 1; l += 0.1) {
+      for (let c = 0; c <= 0.5; c += 0.05) {
+        for (let h = 0; h < 360; h += 15) {
+          const rgb = fn.parseOklchObject({ l, c, h })!;
+          const { r, g, b } = toSpace(rgb);
+          const [lo, hi] = [Math.min(r, g, b), Math.max(r, g, b)];
+          const fits = fn[inGamut](rgb);
+          seen.add(fits);
+          if (lo >= 0 && hi <= 1) expect(fits).toBe(true);
+          // The 5e-4 tolerance is in linear light, up to 0.042 once gamma-encoded.
+          if (lo < -0.05 || hi > 1.05) expect(fits).toBe(false);
+          expect(fn[inGamut](fn[toGamut](rgb))).toBe(true);
+        }
+      }
+    }
+    expect(seen.size).toBe(2);
+  });
+
+  it('inGamut agrees with the class on parsed colors', () => {
+    for (const css of ['oklch(0.64 0.27 29)', 'oklch(0.5 0.4 180)', 'oklch(0.7 0.1 140)', '#f00', 'oklch(0.7 0.2 150)']) {
+      const rgb = fn.parse(css)!;
+      expect(fn.inGamutSrgb(rgb)).toBe(inGamutSrgb(css));
+      expect(fn.inGamutP3(rgb)).toBe(inGamutP3(css));
+      expect(fn.inGamutRec2020(rgb)).toBe(inGamutRec2020(css));
+    }
   });
 
   it('exposes the CSS names table', () => {

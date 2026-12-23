@@ -1,5 +1,5 @@
 import { labToLinearSrgbInto } from '../channels.js';
-import { deltaE2000, parseLabObject, parseLabString, rgbToLab, rgbToLabD65 } from '../colorModels/lab.js';
+import { deltaE2000, parseLabObject, parseLabString, rgbToLab } from '../colorModels/lab.js';
 import {
   parseXyzD50String,
   parseXyzD65Object,
@@ -111,7 +111,7 @@ const lab: Plugin = (ColordxClass, parsers, formatParsers) => {
   ) {
     const other = pair('delta', this, color);
     const p = precisionOf('delta', precision, 3);
-    return round(deltaE2000(rgbToLabD65(this._rawRgb()), rgbToLabD65(other._rawRgb())) / 100, p);
+    return round(deltaE2000(this._rawRgb(), other._rawRgb()) / 100, p);
   };
   (parseLabString as ColorParser).inputKind = 'string';
   (parseLabObject as ColorParser).inputKind = 'object';

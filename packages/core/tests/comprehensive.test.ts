@@ -6,7 +6,7 @@ import { parseHex, rgbToHex } from '../src/colorModels/hex.js';
 import { parseCmykObject, parseCmykString, rgbToCmyk } from '../src/colorModels/cmyk.js';
 import { hslToRgb, parseHslString, rgbToHsl } from '../src/colorModels/hsl.js';
 import { clampHwb, hwbToRgb, rgbToHwb } from '../src/colorModels/hwb.js';
-import { deltaE2000, labToRgb, rgbToLab } from '../src/colorModels/lab.js';
+import { labDeltaE2000 as deltaE2000, labToRgb, rgbToLab } from '../src/colorModels/lab.js';
 import { oklabToRgb, parseOklabString, rgbToOklab } from '../src/colorModels/oklab.js';
 import { oklchToRgb, parseOklchString, rgbToOklch } from '../src/colorModels/oklch.js';
 import { Colordx, inGamutSrgb } from '../src/index.js';

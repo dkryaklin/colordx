@@ -1,8 +1,9 @@
+import { isLinearInGamut, toGamutRgb } from '../gamut.js';
 import { alphaAlias, clamp, isAnyNumber, isObject, sanitize } from '../helpers.js';
 import { SC, scanColorRgb } from '../scan.js';
 import { byteToLinear, linearToStoredRgb, prophotoFromLinear, prophotoToLinear } from '../transfer.js';
 import type { ProPhotoColor, RgbColor } from '../types.js';
-import { oklabToLinear } from './oklab.js';
+import { linearSrgbToOklab, oklabToLinear } from './oklab.js';
 
 const SPP_RR = 0.52927697762261172,
   SPP_RG = 0.330154501978493,
@@ -41,7 +42,7 @@ export const linearProphotoToSrgb = (r: number, g: number, b: number): [number, 
   PPS_BR * r + PPS_BG * g + PPS_BB * b,
 ];
 
-export const rgbToProphotoRaw = ({ r, g, b, alpha }: RgbColor): ProPhotoColor => {
+export const rgbToProphoto = ({ r, g, b, alpha }: RgbColor): ProPhotoColor => {
   const [pr, pg, pb] = srgbLinearToProphotoLinear(byteToLinear(r), byteToLinear(g), byteToLinear(b));
   return {
     r: prophotoFromLinear(pr),
@@ -52,7 +53,7 @@ export const rgbToProphotoRaw = ({ r, g, b, alpha }: RgbColor): ProPhotoColor =>
   };
 };
 
-const prophotoToRgbUnclamped = ({ r, g, b, alpha }: ProPhotoColor): RgbColor => {
+export const prophotoToRgb = ({ r, g, b, alpha }: ProPhotoColor): RgbColor => {
   const [sr, sg, sb] = linearProphotoToSrgb(prophotoToLinear(r), prophotoToLinear(g), prophotoToLinear(b));
   return linearToStoredRgb(sr, sg, sb, alpha);
 };
@@ -63,7 +64,7 @@ export const parseProphotoObject = (input: unknown): RgbColor | null => {
   if (!('r' in input && 'g' in input && 'b' in input)) return null;
   const { r, g, b, alpha = alphaAlias(input) } = input as { r: unknown; g: unknown; b: unknown; alpha?: unknown };
   if (!isAnyNumber(r) || !isAnyNumber(g) || !isAnyNumber(b) || !isAnyNumber(alpha)) return null;
-  return prophotoToRgbUnclamped({
+  return prophotoToRgb({
     r: sanitize(r),
     g: sanitize(g),
     b: sanitize(b),
@@ -74,8 +75,19 @@ export const parseProphotoObject = (input: unknown): RgbColor | null => {
 
 export const parseProphotoString = (input: unknown): RgbColor | null =>
   scanColorRgb(input, 'color(prophoto-rgb ')
-    ? prophotoToRgbUnclamped({ r: SC[0]!, g: SC[1]!, b: SC[2]!, alpha: SC[3]!, colorSpace: 'prophoto-rgb' })
+    ? prophotoToRgb({ r: SC[0]!, g: SC[1]!, b: SC[2]!, alpha: SC[3]!, colorSpace: 'prophoto-rgb' })
     : null;
 
 export const oklabToLinearProphoto = (l: number, a: number, b: number): [number, number, number] =>
   srgbLinearToProphotoLinear(...oklabToLinear(l, a, b));
+
+const linearProphotoToOklab = (r: number, g: number, b: number): [number, number, number] =>
+  linearSrgbToOklab(...linearProphotoToSrgb(r, g, b));
+
+/** True when an RGB color is inside ProPhoto, reading its channels as they are. */
+export const inGamutProphoto = ({ r, g, b }: RgbColor): boolean =>
+  isLinearInGamut(...srgbLinearToProphotoLinear(byteToLinear(r), byteToLinear(g), byteToLinear(b)));
+
+/** Maps an RGB color into ProPhoto with CSS Color 4 gamut mapping, keeping lightness and hue. Returns `rgb` itself when it already fits. */
+export const toGamutProphoto = (rgb: RgbColor): RgbColor =>
+  toGamutRgb(rgb, oklabToLinearProphoto, linearProphotoToOklab, linearProphotoToSrgb);

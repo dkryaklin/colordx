@@ -1,5 +1,5 @@
 import { lchToLinearSrgbInto } from '../channels.js';
-import { parseLchObject, parseLchString, rgbToLchRaw } from '../colorModels/lch.js';
+import { parseLchObject, parseLchString, rgbToLch } from '../colorModels/lch.js';
 import type { Plugin } from '../colordx.js';
 import { fixedNotation, round } from '../helpers.js';
 import { spaces } from '../interp.js';
@@ -18,7 +18,7 @@ const LIN = new Float64Array(3);
 const lchSpace: SpaceAdapter = {
   polar: 0.0015,
   to: (out, rgb) => {
-    const { l, c, h } = rgbToLchRaw(rgb);
+    const { l, c, h } = rgbToLch(rgb);
     out[0] = l;
     out[1] = c;
     out[2] = h;
@@ -32,7 +32,7 @@ const lchSpace: SpaceAdapter = {
 const lch: Plugin = (ColordxClass, parsers, formatParsers) => {
   spaces.lch = lchSpace;
   ColordxClass.prototype.toLch = function (precision = 2) {
-    const { l, c, h, alpha } = rgbToLchRaw(this._rawRgb());
+    const { l, c, h, alpha } = rgbToLch(this._rawRgb());
     const cR = round(c, precision);
     const hR = round(h, precision);
     return {
@@ -45,7 +45,7 @@ const lch: Plugin = (ColordxClass, parsers, formatParsers) => {
   };
   ColordxClass.prototype.toLchString = function (precision = 2) {
     const { l, c, h, alpha } = this.toLch(precision);
-    const H = c === 0 || (h === 0 && rgbToLchRaw(this._rawRgb()).c < 0.0015) ? 'none' : h;
+    const H = c === 0 || (h === 0 && rgbToLch(this._rawRgb()).c < 0.0015) ? 'none' : h;
     return fixedNotation(alpha < 1 ? `lch(${l} ${c} ${H} / ${alpha})` : `lch(${l} ${c} ${H})`, precision);
   };
   (parseLchObject as ColorParser).inputKind = 'object';
