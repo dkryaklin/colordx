@@ -71,7 +71,7 @@ export const rgbToLabD65 = (rgb: RgbColor): LabColor => {
   };
 };
 
-export const deltaE2000 = (lab1: LabColor, lab2: LabColor): number => {
+export const labDeltaE2000 = (lab1: LabColor, lab2: LabColor, kL = 1, kC = 1, kH = 1): number => {
   const { l: L1, a: a1, b: b1 } = lab1;
   const { l: L2, a: a2, b: b2 } = lab2;
   const rad = Math.PI / 180;
@@ -125,7 +125,33 @@ export const deltaE2000 = (lab1: LabColor, lab2: LabColor): number => {
   const dTheta = 30 * Math.exp(-(((Hm - 275) / 25) ** 2));
   const RT = -RC * Math.sin(2 * rad * dTheta);
 
-  return Math.sqrt((dLp / SL) ** 2 + (dCp / SC) ** 2 + (dHp / SH) ** 2 + RT * (dCp / SC) * (dHp / SH));
+  const dL = dLp / (kL * SL);
+  const dC = dCp / (kC * SC);
+  const dH = dHp / (kH * SH);
+  return Math.sqrt(dL ** 2 + dC ** 2 + dH ** 2 + RT * dC * dH);
+};
+
+export interface DeltaE2000Options {
+  /** Lightness weight, default 1. Textile work uses 2. */
+  kL?: number | undefined;
+  /** Chroma weight, default 1. */
+  kC?: number | undefined;
+  /** Hue weight, default 1. */
+  kH?: number | undefined;
+  /** White point of the Lab values compared: `'d65'` (default, as `delta()`) for screens, `'d50'` for print and CSS `lab()`. */
+  white?: 'd50' | 'd65' | undefined;
+}
+
+/** CIEDE2000 difference: 0 for the same color, about 1 where a difference starts to show, 100 for black and white. Ignores alpha. */
+export const deltaE2000 = (
+  rgb1: RgbColor,
+  rgb2: RgbColor,
+  { kL, kC, kH, white = 'd65' }: DeltaE2000Options = {}
+): number => {
+  if (white !== 'd65' && white !== 'd50')
+    throw new RangeError(`deltaE2000: white must be 'd65' or 'd50', got "${String(white)}"`);
+  const convert = white === 'd50' ? rgbToLab : rgbToLabD65;
+  return labDeltaE2000(convert(rgb1), convert(rgb2), kL, kC, kH);
 };
 
 export const labToRgb = (lab: LabColor): RgbColor => xyzToRgb(labToXyz(lab));

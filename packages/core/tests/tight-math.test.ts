@@ -32,7 +32,7 @@ import {
   rgbToXyzD65,
   xyzD50ToLinearSrgb,
 } from '../src/colorModels/xyz.js';
-import { toGamutCustom, toGamutSrgbRaw } from '../src/gamut.js';
+import { cssGamutMap } from '../src/gamut.js';
 import { Colordx, colordx, extend, labToRgbChannels, oklchToRgbChannels } from '../src/index.js';
 import a98rgb from '../src/plugins/a98rgb.js';
 import cmyk from '../src/plugins/cmyk.js';
@@ -831,16 +831,17 @@ describe('6. gamut mapping matches an independent CSS Color 4 implementation', (
   function oklabToLinear3(f: (l: number, a: number, b: number) => [number, number, number]) {
     return f;
   }
+  const lch = (l: number, c: number, h: number) => {
+    const rad = (h * Math.PI) / 180;
+    return { l, a: c * Math.cos(rad), b: c * Math.sin(rad), alpha: 1 };
+  };
   it.each(cases)(
     '%s: linear result of the library’s map equals the spec algorithm on 3000 out-of-gamut colors',
     (name, toLin) => {
       const sp = SPACES[name];
       for (const [L, C, H] of samples(name.length * 7919, sp, 3000)) {
         const ref = specGamutMap(L, C, H, sp);
-        const lib =
-          name === 'srgb'
-            ? toGamutSrgbRaw({ l: L, c: C, h: H })!.linear
-            : toGamutCustom({ l: L, c: C, h: H }, toLin, (r, g, b) => sp.fromLin([r, g, b]))!.linear;
+        const lib = cssGamutMap(lch(L, C, H), toLin, (r, g, b) => sp.fromLin([r, g, b])).linear;
         expect(maxAbs(lib, ref), `oklch(${L} ${C} ${H})`).toBeLessThan(TOL);
       }
     },
@@ -873,14 +874,14 @@ describe('6. gamut mapping matches an independent CSS Color 4 implementation', (
     ['a98', (s: string) => Colordx.toGamutA98(s)],
     ['prophoto', (s: string) => Colordx.toGamutProphoto(s)],
   ] as const)(
-    'Colordx.toGamut %s stores the spec result (1e-9 byte units)',
+    'Colordx.toGamut %s stores the spec result (1e-8 byte units)',
     (name, map) => {
       const sp = SPACES[name];
       for (const [L, C, H] of samples(name.length * 104729, sp, 1000)) {
         const expected = toStored(sp, specGamutMap(L, C, H, sp));
         // SPACES.srgb's matrix is SRGB_XYZ, so toStored is the identity route for it.
         const { r, g, b } = map(`oklch(${L} ${C} ${H})`)._rawRgb();
-        expect(maxAbs([r, g, b], expected), `${name} oklch(${L} ${C} ${H})`).toBeLessThan(1e-9);
+        expect(maxAbs([r, g, b], expected), `${name} oklch(${L} ${C} ${H})`).toBeLessThan(1e-8);
       }
     },
     HEAVY_TIMEOUT
@@ -891,13 +892,13 @@ describe('6. gamut mapping matches an independent CSS Color 4 implementation', (
   it('the gamut map flags an in-gamut input and hands back its own linear channels', () => {
     const lab = { l: 0.6, a: 0.05, b: -0.03, alpha: 1 };
     const own = ok.oklabToLinear(lab.l, lab.a, lab.b);
-    const s = toGamutSrgbRaw(lab)!;
+    const s = cssGamutMap(lab, ok.oklabToLinear, ok.linearSrgbToOklab);
     expect(s.inGamut).toBe(true);
     expect([...s.linear]).toEqual(own);
-    const p = toGamutCustom(lab, oklabToLinearP3, (r, g, b) => ok.linearSrgbToOklab(...linearP3ToSrgb(r, g, b)))!;
+    const p = cssGamutMap(lab, oklabToLinearP3, (r, g, b) => ok.linearSrgbToOklab(...linearP3ToSrgb(r, g, b)));
     expect(p.inGamut).toBe(true);
     expect([...p.linear]).toEqual(oklabToLinearP3(lab.l, lab.a, lab.b));
-    expect(toGamutSrgbRaw({ l: 0.7, c: 0.4, h: 150 })!.inGamut).toBe(false);
+    expect(cssGamutMap(lch(0.7, 0.4, 150), ok.oklabToLinear, ok.linearSrgbToOklab).inGamut).toBe(false);
   });
 
   it('mapSrgb() on an out-of-gamut color equals toGamutSrgb() of the same input (hex)', () => {

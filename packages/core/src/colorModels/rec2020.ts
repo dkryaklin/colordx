@@ -1,8 +1,9 @@
+import { isLinearInGamut, toGamutRgb } from '../gamut.js';
 import { alphaAlias, clamp, isAnyNumber, isObject, round, sanitize } from '../helpers.js';
 import { SC, scanColorRgb } from '../scan.js';
 import { byteToLinear, linearToStoredRgb, rec2020FromLinear, rec2020ToLinear, srgbFromLinear } from '../transfer.js';
 import type { Rec2020Color, RgbColor } from '../types.js';
-import { oklabToLinear, oklabToLinearInto } from './oklab.js';
+import { linearSrgbToOklab, oklabToLinear, oklabToLinearInto } from './oklab.js';
 import { clampRgb } from './rgb.js';
 
 const SR2_RR = 0.627403895934699,
@@ -106,3 +107,14 @@ export const oklabToLinearRec2020Into = (out: Float64Array | number[], l: number
   oklabToLinearInto(out, l, a, b);
   srgbLinearToRec2020LinearInto(out, out[0]!, out[1]!, out[2]!);
 };
+
+const linearRec2020ToOklab = (r: number, g: number, b: number): [number, number, number] =>
+  linearSrgbToOklab(...linearRec2020ToSrgb(r, g, b));
+
+/** True when an RGB color is inside Rec.2020, reading its channels as they are. */
+export const inGamutRec2020 = ({ r, g, b }: RgbColor): boolean =>
+  isLinearInGamut(...srgbLinearToRec2020Linear(byteToLinear(r), byteToLinear(g), byteToLinear(b)));
+
+/** Maps an RGB color into Rec.2020 with CSS Color 4 gamut mapping, keeping lightness and hue. Returns `rgb` itself when it already fits. */
+export const toGamutRec2020 = (rgb: RgbColor): RgbColor =>
+  toGamutRgb(rgb, oklabToLinearRec2020, linearRec2020ToOklab, linearRec2020ToSrgb);

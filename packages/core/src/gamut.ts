@@ -3,7 +3,7 @@ import { parseOklchObjectRaw, parseOklchStringRaw } from './colorModels/oklch.js
 import type { Colordx } from './colordx.js';
 import { clamp, isColordx } from './helpers.js';
 import { parse } from './parse.js';
-import { byteToLinear } from './transfer.js';
+import { byteToLinear, linearToStoredRgb } from './transfer.js';
 import type { AnyColor, ColorParser, RgbColor } from './types.js';
 
 type RawOklab = { l: number; a: number; b: number; alpha: number };
@@ -60,9 +60,9 @@ const deltaEOK = (lab1: readonly [number, number, number], l: number, a: number,
 type LinearConverter = (l: number, a: number, b: number) => [number, number, number];
 type FromLinearConverter = (r: number, g: number, b: number) => [number, number, number];
 
-type GamutMapResult = { linear: readonly [number, number, number]; alpha: number; inGamut: boolean };
+type GamutMapResult = { linear: [number, number, number]; alpha: number; inGamut: boolean };
 
-const cssGamutMap = (
+export const cssGamutMap = (
   raw: { l: number; a: number; b: number; alpha: number },
   toLinear: LinearConverter,
   fromLinear: FromLinearConverter
@@ -134,11 +134,23 @@ const bisectChroma = (
   return [lastR, lastG, lastB];
 };
 
-export const toGamutSrgbRaw = (input: AnyColor | Colordx): GamutMapResult | null => {
-  const raw = getRawOklab(input);
-  if (raw == null) return null;
-  return cssGamutMap(raw, oklabToLinear, linearSrgbToOklab);
+/** `rgb` itself when it is already inside the gamut, else the closest color in it, as a new object. */
+export const toGamutRgb = (
+  rgb: RgbColor,
+  toLinear: LinearConverter,
+  fromLinear: FromLinearConverter,
+  toLinearSrgb?: FromLinearConverter
+): RgbColor => {
+  const raw = rgbToRawOklab(rgb);
+  if (raw === null) return rgb;
+  const { linear, inGamut } = cssGamutMap(raw, toLinear, fromLinear);
+  if (inGamut) return rgb;
+  const [r, g, b] = toLinearSrgb ? toLinearSrgb(...linear) : linear;
+  return linearToStoredRgb(r, g, b, rgb.alpha);
 };
+
+/** Maps an RGB color into sRGB with CSS Color 4 gamut mapping, keeping lightness and hue. Returns `rgb` itself when it already fits. */
+export const toGamutSrgb = (rgb: RgbColor): RgbColor => toGamutRgb(rgb, oklabToLinear, linearSrgbToOklab);
 
 export const inGamutCustom = (input: AnyColor | Colordx, toLinear: LinearConverter, own?: ColorParser): boolean => {
   const raw = getRawOklab(input, own);
@@ -146,15 +158,4 @@ export const inGamutCustom = (input: AnyColor | Colordx, toLinear: LinearConvert
   if (raw === null) return true;
   const [r, g, b] = toLinear(raw.l, raw.a, raw.b);
   return isLinearInGamut(r, g, b);
-};
-
-export const toGamutCustom = (
-  input: AnyColor | Colordx,
-  toLinear: LinearConverter,
-  fromLinear: FromLinearConverter,
-  own?: ColorParser
-): GamutMapResult | null => {
-  const raw = getRawOklab(input, own);
-  if (raw == null) return null;
-  return cssGamutMap(raw, toLinear, fromLinear);
 };

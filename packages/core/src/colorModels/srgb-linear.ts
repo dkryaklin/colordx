@@ -1,3 +1,4 @@
+import { isLinearInGamut } from '../gamut.js';
 import { alphaAlias, clamp, isAnyNumber, isObject, sanitize } from '../helpers.js';
 import { SC, scanColorRgb } from '../scan.js';
 import { byteToLinear, linearToStoredRgb } from '../transfer.js';
@@ -10,6 +11,10 @@ export const rgbToSrgbLinearRaw = ({ r, g, b, alpha }: RgbColor): SrgbLinearColo
   alpha,
   colorSpace: 'srgb-linear',
 });
+
+/** True when an RGB color is inside sRGB, reading its channels as they are. */
+export const inGamutSrgb = ({ r, g, b }: RgbColor): boolean =>
+  isLinearInGamut(byteToLinear(r), byteToLinear(g), byteToLinear(b));
 
 const srgbLinearToRgbUnclamped = ({ r, g, b, alpha }: SrgbLinearColor): RgbColor => linearToStoredRgb(r, g, b, alpha);
 

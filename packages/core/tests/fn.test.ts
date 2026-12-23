@@ -1,7 +1,19 @@
+import Color from 'colorjs.io';
 import { describe, expect, it } from 'vitest';
 import * as fn from '../src/fn.js';
-import { colordx, extend } from '../src/index.js';
+import { rgbToA98Raw } from '../src/colorModels/a98rgb.js';
+import { rgbToP3Raw } from '../src/colorModels/p3.js';
+import { rgbToProphotoRaw } from '../src/colorModels/prophoto.js';
+import { rgbToRec2020Raw } from '../src/colorModels/rec2020.js';
+import { rgbToSrgbLinearRaw } from '../src/colorModels/srgb-linear.js';
+import { Colordx, colordx, extend, inGamutSrgb } from '../src/index.js';
+import lab from '../src/plugins/lab.js';
 import names from '../src/plugins/names.js';
+import { inGamutP3 } from '../src/plugins/p3.js';
+import { inGamutRec2020 } from '../src/plugins/rec2020.js';
+
+const LabColordx = class extends Colordx {};
+lab(LabColordx, [], []);
 
 const INPUTS = [
   '#f00',
@@ -136,6 +148,81 @@ describe('@colordx/core/fn', () => {
     expect(parse('red')).toEqual({ r: 255, g: 0, b: 0, alpha: 1 });
     expect(parse({ h: 0, s: 100, v: 100, a: 0.5 })).toEqual({ r: 255, g: 0, b: 0, alpha: 0.5 });
     expect(parse('oklch(0.5 0.1 30)')).toBeNull();
+  });
+
+  it('deltaE2000 matches delta() by default and Color.js on D50 Lab, weights included', () => {
+    const hexes = ['#ef4444', '#10b981', '#3b82f6', '#2563eb', '#f8fafc', '#0000ff', '#000000', '#ffffff'];
+    const weights = { kL: 2, kC: 1.5, kH: 0.5 };
+    for (const a of hexes) {
+      for (const b of hexes) {
+        const [x, y] = [fn.parseHex(a)!, fn.parseHex(b)!];
+        expect(fn.deltaE2000(x, y) / 100).toBeCloseTo(new LabColordx(a).delta(b, 12), 10);
+        expect(fn.deltaE2000(x, y, { white: 'd50' })).toBeCloseTo(new Color(a).deltaE2000(b), 2);
+        expect(fn.deltaE2000(x, y, { ...weights, white: 'd50' })).toBeCloseTo(new Color(a).deltaE2000(b, weights), 2);
+      }
+    }
+    // @ts-expect-error unknown white point
+    expect(() => fn.deltaE2000(fn.parseHex('#000')!, fn.parseHex('#fff')!, { white: 'a' })).toThrow(RangeError);
+  });
+
+  it.each([
+    ['toGamutSrgb', rgbToSrgbLinearRaw],
+    ['toGamutP3', rgbToP3Raw],
+    ['toGamutRec2020', rgbToRec2020Raw],
+    ['toGamutA98', rgbToA98Raw],
+    ['toGamutProphoto', rgbToProphotoRaw],
+  ] as const)('%s fits a color into its gamut, unrounded, and returns one that fits as is', (name, toSpace) => {
+    for (const css of ['oklch(0.7 0.45 140)', 'oklch(0.5 0.4 180)', 'oklch(0.6 0.45 30 / 0.123456789)']) {
+      const rgb = fn.parse(css)!;
+      const before = { ...rgb };
+      const mapped = fn[name](rgb);
+      expect(rgb).toEqual(before);
+      expect(mapped).not.toBe(rgb);
+      expect(mapped.alpha).toBe(rgb.alpha);
+      const { r, g, b } = toSpace(mapped);
+      for (const v of [r, g, b]) {
+        expect(v).toBeGreaterThan(-1e-6);
+        expect(v).toBeLessThan(1 + 1e-6);
+      }
+      expect(fn.rgbToOklch(mapped).l).toBeCloseTo(fn.rgbToOklch(rgb).l, 1);
+    }
+    const red = fn.parse('#f00')!;
+    expect(fn[name](red)).toBe(red);
+  });
+
+  it.each([
+    ['inGamutSrgb', 'toGamutSrgb', rgbToSrgbLinearRaw],
+    ['inGamutP3', 'toGamutP3', rgbToP3Raw],
+    ['inGamutRec2020', 'toGamutRec2020', rgbToRec2020Raw],
+    ['inGamutA98', 'toGamutA98', rgbToA98Raw],
+    ['inGamutProphoto', 'toGamutProphoto', rgbToProphotoRaw],
+  ] as const)('%s says whether every channel fits, and %s makes it true', (inGamut, toGamut, toSpace) => {
+    const seen = new Set<boolean>();
+    for (let l = 0.05; l < 1; l += 0.1) {
+      for (let c = 0; c <= 0.5; c += 0.05) {
+        for (let h = 0; h < 360; h += 15) {
+          const rgb = fn.parseOklchObject({ l, c, h })!;
+          const { r, g, b } = toSpace(rgb);
+          const [lo, hi] = [Math.min(r, g, b), Math.max(r, g, b)];
+          const fits = fn[inGamut](rgb);
+          seen.add(fits);
+          if (lo >= 0 && hi <= 1) expect(fits).toBe(true);
+          // The 5e-4 tolerance is in linear light, up to 0.042 once gamma-encoded.
+          if (lo < -0.05 || hi > 1.05) expect(fits).toBe(false);
+          expect(fn[inGamut](fn[toGamut](rgb))).toBe(true);
+        }
+      }
+    }
+    expect(seen.size).toBe(2);
+  });
+
+  it('inGamut agrees with the class on parsed colors', () => {
+    for (const css of ['oklch(0.64 0.27 29)', 'oklch(0.5 0.4 180)', 'oklch(0.7 0.1 140)', '#f00', 'oklch(0.7 0.2 150)']) {
+      const rgb = fn.parse(css)!;
+      expect(fn.inGamutSrgb(rgb)).toBe(inGamutSrgb(css));
+      expect(fn.inGamutP3(rgb)).toBe(inGamutP3(css));
+      expect(fn.inGamutRec2020(rgb)).toBe(inGamutRec2020(css));
+    }
   });
 
   it('exposes the CSS names table', () => {

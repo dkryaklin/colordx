@@ -2,7 +2,7 @@ import { rgbToHex, rgbToHex8 } from './colorModels/hex.js';
 import { hslToRgb, rgbToHslRaw } from './colorModels/hsl.js';
 import { linearSrgbToOklabInto, rgbToOklab } from './colorModels/oklab.js';
 import { OKLCH_ACHROMATIC, oklchToRgbUnclamped, rgbToOklch } from './colorModels/oklch.js';
-import { toGamutSrgbRaw } from './gamut.js';
+import { toGamutSrgb } from './gamut.js';
 import { clamp, fixedNotation, invalidColorError, isColordx, round, round3, toByte } from './helpers.js';
 import { parse, parsers, pluginFormatParsers } from './parse.js';
 import { byteToLinear, srgbFromLinear } from './transfer.js';
@@ -56,6 +56,9 @@ const fromOtherCopy = (input: unknown): RgbColor | null => {
   }
 };
 
+/** Reads a channel within half a byte of 0 or 255 as that end. */
+const snapByte = (n: number): number => (n >= 0 && n < 0.5 ? 0 : n > 254.5 && n <= 255 ? 255 : n);
+
 /** Immutable color value. Manipulation methods return a new `Colordx`. */
 export class Colordx {
   private readonly _rgb: RgbColor;
@@ -90,12 +93,7 @@ export class Colordx {
     const gb = srgbFromLinear(lg) * 255;
     const bb = srgbFromLinear(lb) * 255;
     if (!snap) return Colordx._make({ r: rb, g: gb, b: bb, alpha });
-    return Colordx._make({
-      r: rb >= 0 && rb < 0.5 ? 0 : rb > 254.5 && rb <= 255 ? 255 : rb,
-      g: gb >= 0 && gb < 0.5 ? 0 : gb > 254.5 && gb <= 255 ? 255 : gb,
-      b: bb >= 0 && bb < 0.5 ? 0 : bb > 254.5 && bb <= 255 ? 255 : bb,
-      alpha,
-    });
+    return Colordx._make({ r: snapByte(rb), g: snapByte(gb), b: snapByte(bb), alpha });
   }
 
   /** True when the input parsed as a recognised color. */
@@ -368,14 +366,10 @@ export class Colordx {
 
   /** Maps into sRGB with CSS Color 4 gamut mapping, keeping lightness and hue. Returns `this` when in gamut. */
   mapSrgb(): Colordx {
-    return this._mapSrgb(true);
-  }
-
-  _mapSrgb(snap: boolean): Colordx {
-    const mapped = toGamutSrgbRaw(this);
-    if (mapped === null || mapped.inGamut) return this;
-    const [mr, mg, mb] = mapped.linear;
-    return Colordx._makeFromLinearSrgb(mr, mg, mb, mapped.alpha, snap);
+    const mapped = toGamutSrgb(this._rgb);
+    if (mapped === this._rgb) return this;
+    const { r, g, b, alpha } = mapped;
+    return Colordx._make({ r: snapByte(r), g: snapByte(g), b: snapByte(b), alpha });
   }
 
   /** Maps a color into sRGB with CSS Color 4 gamut mapping. In-gamut colors pass through. */
@@ -467,9 +461,4 @@ export const random = (): Colordx =>
     alpha: 1,
   });
 
-Colordx.toGamutSrgb = (input: AnyColor | Colordx): Colordx => {
-  const mapped = toGamutSrgbRaw(input);
-  if (mapped === null || mapped.inGamut) return new Colordx(input);
-  const [mr, mg, mb] = mapped.linear;
-  return Colordx._makeFromLinearSrgb(mr, mg, mb, mapped.alpha);
-};
+Colordx.toGamutSrgb = (input: AnyColor | Colordx): Colordx => new Colordx(input).mapSrgb();

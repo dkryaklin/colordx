@@ -30,4 +30,20 @@ const parseColor = (input: unknown) => {
 };
 ```
 
-Available: `parse`, `parseHex`, `parseRgbString`, `parseRgbObject`, `parseSrgbColorString`, `parseHslString`, `parseHslObject`, `parseHsvString`, `parseHsvObject`, `parseHwbString`, `parseHwbObject`, `parseOklabString`, `parseOklabObject`, `parseOklchString`, `parseOklchObject`, `parseNameString`, `NAMES`, `rgbToHex`, `rgbToHex8`, `rgbToHsl` / `hslToRgb`, `rgbToHsv` / `hsvToRgb`, `rgbToHwb` / `hwbToRgb`, `rgbToOklab` / `oklabToRgb`, `rgbToOklch` / `oklchToRgb`, `rgbToOkhsl` / `okhslToRgb`, `rgbToOkhsv` / `okhsvToRgb`, `parseOkhslString`, `parseOkhslObject`, `parseOkhsvString`, `parseOkhsvObject`, and the parsers behind the color-space plugins, no `extend` needed: `parseLabString`, `parseLabObject`, `parseLchString`, `parseLchObject`, `parseXyzD50String`, `parseXyzObject`, `parseXyzD65String`, `parseXyzD65Object`, `parseCmykString`, `parseCmykObject`, `parseSrgbLinearString`, `parseSrgbLinearObject`, `parseP3String`, `parseP3Object`, `parseA98String`, `parseA98Object`, `parseProphotoString`, `parseProphotoObject`, `parseRec2020String`, `parseRec2020Object`.
+Available: `parse`, `parseHex`, `parseRgbString`, `parseRgbObject`, `parseSrgbColorString`, `parseHslString`, `parseHslObject`, `parseHsvString`, `parseHsvObject`, `parseHwbString`, `parseHwbObject`, `parseOklabString`, `parseOklabObject`, `parseOklchString`, `parseOklchObject`, `parseNameString`, `NAMES`, `inGamutSrgb`, `inGamutP3`, `inGamutRec2020`, `inGamutA98`, `inGamutProphoto`, `toGamutSrgb`, `toGamutP3`, `toGamutRec2020`, `toGamutA98`, `toGamutProphoto`, `deltaE2000`, `rgbToHex`, `rgbToHex8`, `rgbToHsl` / `hslToRgb`, `rgbToHsv` / `hsvToRgb`, `rgbToHwb` / `hwbToRgb`, `rgbToOklab` / `oklabToRgb`, `rgbToOklch` / `oklchToRgb`, `rgbToOkhsl` / `okhslToRgb`, `rgbToOkhsv` / `okhsvToRgb`, `parseOkhslString`, `parseOkhslObject`, `parseOkhsvString`, `parseOkhsvObject`, and the parsers behind the color-space plugins, no `extend` needed: `parseLabString`, `parseLabObject`, `parseLchString`, `parseLchObject`, `parseXyzD50String`, `parseXyzObject`, `parseXyzD65String`, `parseXyzD65Object`, `parseCmykString`, `parseCmykObject`, `parseSrgbLinearString`, `parseSrgbLinearObject`, `parseP3String`, `parseP3Object`, `parseA98String`, `parseA98Object`, `parseProphotoString`, `parseProphotoObject`, `parseRec2020String`, `parseRec2020Object`.
+
+`toGamutSrgb`, `toGamutP3`, `toGamutRec2020`, `toGamutA98` and `toGamutProphoto` fit a color into that gamut by lowering its chroma, which keeps lightness and hue closer than clamping does. Like every converter here they take and return `RgbColor`, so a color mapped into a gamut wider than sRGB can keep channels outside 0–255:
+
+```ts
+rgbToHex(toGamutSrgb(rgb)); // for an sRGB screen
+```
+
+`inGamutSrgb`, `inGamutP3`, `inGamutRec2020`, `inGamutA98` and `inGamutProphoto` say whether an `RgbColor` already fits.
+
+`deltaE2000` is the CIEDE2000 difference behind [`delta()`](plugins.md#lab-plugin), unrounded and on the formula's own scale, where black to white is 100 rather than 1. The weights and the white point are options:
+
+```ts
+deltaE2000(a, b);                   // kL, kC and kH are 1, white is 'd65'
+deltaE2000(a, b, { kL: 2 });        // textiles
+deltaE2000(a, b, { white: 'd50' }); // print, or matching values from CSS lab()
+```

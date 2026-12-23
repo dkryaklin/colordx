@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { deltaE2000, rgbToLabD65 } from '../src/colorModels/lab.js';
+import { labDeltaE2000 as deltaE2000, rgbToLabD65 } from '../src/colorModels/lab.js';
 import type { LabColor } from '../src/types.js';
 import { colordx, extend, getFormat, inGamutSrgb } from '../src/index.js';
 import cmyk from '../src/plugins/cmyk.js';

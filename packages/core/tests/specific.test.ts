@@ -2,7 +2,7 @@
  * Targeted tests for issues identified during code review.
  */
 import { describe, expect, it } from 'vitest';
-import { labToRgb, rgbToLab, deltaE2000 } from '../src/colorModels/lab.js';
+import { labToRgb, rgbToLab, labDeltaE2000 as deltaE2000 } from '../src/colorModels/lab.js';
 import { labToXyz, xyzToLab } from '../src/colorModels/lab.js';
 import { rgbToXyz, xyzToRgb } from '../src/colorModels/xyz.js';
 import { parseOklabString } from '../src/colorModels/oklab.js';

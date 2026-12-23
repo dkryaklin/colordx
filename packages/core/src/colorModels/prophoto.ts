@@ -1,8 +1,9 @@
+import { isLinearInGamut, toGamutRgb } from '../gamut.js';
 import { alphaAlias, clamp, isAnyNumber, isObject, sanitize } from '../helpers.js';
 import { SC, scanColorRgb } from '../scan.js';
 import { byteToLinear, linearToStoredRgb, prophotoFromLinear, prophotoToLinear } from '../transfer.js';
 import type { ProPhotoColor, RgbColor } from '../types.js';
-import { oklabToLinear } from './oklab.js';
+import { linearSrgbToOklab, oklabToLinear } from './oklab.js';
 
 const SPP_RR = 0.52927697762261172,
   SPP_RG = 0.330154501978493,
@@ -79,3 +80,14 @@ export const parseProphotoString = (input: unknown): RgbColor | null =>
 
 export const oklabToLinearProphoto = (l: number, a: number, b: number): [number, number, number] =>
   srgbLinearToProphotoLinear(...oklabToLinear(l, a, b));
+
+const linearProphotoToOklab = (r: number, g: number, b: number): [number, number, number] =>
+  linearSrgbToOklab(...linearProphotoToSrgb(r, g, b));
+
+/** True when an RGB color is inside ProPhoto, reading its channels as they are. */
+export const inGamutProphoto = ({ r, g, b }: RgbColor): boolean =>
+  isLinearInGamut(...srgbLinearToProphotoLinear(byteToLinear(r), byteToLinear(g), byteToLinear(b)));
+
+/** Maps an RGB color into ProPhoto with CSS Color 4 gamut mapping, keeping lightness and hue. Returns `rgb` itself when it already fits. */
+export const toGamutProphoto = (rgb: RgbColor): RgbColor =>
+  toGamutRgb(rgb, oklabToLinearProphoto, linearProphotoToOklab, linearProphotoToSrgb);

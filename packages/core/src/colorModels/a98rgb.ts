@@ -1,8 +1,9 @@
+import { isLinearInGamut, toGamutRgb } from '../gamut.js';
 import { alphaAlias, clamp, isAnyNumber, isObject, sanitize } from '../helpers.js';
 import { SC, scanColorRgb } from '../scan.js';
 import { a98FromLinear, a98ToLinear, byteToLinear, linearToStoredRgb } from '../transfer.js';
 import type { A98Color, RgbColor } from '../types.js';
-import { oklabToLinear } from './oklab.js';
+import { linearSrgbToOklab, oklabToLinear } from './oklab.js';
 
 const SA9_RR = 0.71512560685562476,
   SA9_RG = 0.2848743931443754;
@@ -69,3 +70,14 @@ export const parseA98String = (input: unknown): RgbColor | null =>
 
 export const oklabToLinearA98 = (l: number, a: number, b: number): [number, number, number] =>
   srgbLinearToA98Linear(...oklabToLinear(l, a, b));
+
+const linearA98ToOklab = (r: number, g: number, b: number): [number, number, number] =>
+  linearSrgbToOklab(...linearA98ToSrgb(r, g, b));
+
+/** True when an RGB color is inside A98, reading its channels as they are. */
+export const inGamutA98 = ({ r, g, b }: RgbColor): boolean =>
+  isLinearInGamut(...srgbLinearToA98Linear(byteToLinear(r), byteToLinear(g), byteToLinear(b)));
+
+/** Maps an RGB color into A98 with CSS Color 4 gamut mapping, keeping lightness and hue. Returns `rgb` itself when it already fits. */
+export const toGamutA98 = (rgb: RgbColor): RgbColor =>
+  toGamutRgb(rgb, oklabToLinearA98, linearA98ToOklab, linearA98ToSrgb);

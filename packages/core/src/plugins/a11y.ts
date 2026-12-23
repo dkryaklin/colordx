@@ -1,8 +1,8 @@
 import { linearSrgbToOklab } from '../colorModels/oklab.js';
 import { rgbToOklch } from '../colorModels/oklch.js';
-import { linearP3ToSrgb, oklabToLinearP3, srgbLinearToP3Linear } from '../colorModels/p3.js';
+import { linearP3ToOklab, linearP3ToSrgb, oklabToLinearP3, srgbLinearToP3Linear } from '../colorModels/p3.js';
 import type { Colordx, Plugin } from '../colordx.js';
-import { toGamutCustom } from '../gamut.js';
+import { cssGamutMap, toGamutSrgb } from '../gamut.js';
 import { floorTo, invalidColorError, optionsOf, precisionOf, round, toByte } from '../helpers.js';
 import { byteToLinear, srgbFromLinear, srgbToLinear } from '../transfer.js';
 import type { AnyColor } from '../types.js';
@@ -60,11 +60,9 @@ const APCA = {
 
 const DEG = Math.PI / 180;
 const clamp01 = (n: number): number => (n < 0 ? 0 : n > 1 ? 1 : n);
-const p3FromLinear = (r: number, g: number, b: number): [number, number, number] =>
-  linearSrgbToOklab(...linearP3ToSrgb(r, g, b));
 
 const wcagY = (c: Colordx): number => {
-  const { r, g, b } = c._mapSrgb(false)._rawRgb();
+  const { r, g, b } = toGamutSrgb(c._rawRgb());
   return 0.2126 * byteToLinear(r) + 0.7152 * byteToLinear(g) + 0.0722 * byteToLinear(b);
 };
 
@@ -76,7 +74,7 @@ const wcagRatio = (fg: Colordx, bg: Colordx): number => {
 
 const apcaChannels = (c: Colordx, space: ApcaSpace): [number, number, number] => {
   if (space === 'srgb') {
-    const { r, g, b } = c._mapSrgb(false)._rawRgb();
+    const { r, g, b } = toGamutSrgb(c._rawRgb());
     return [r / 255, g / 255, b / 255];
   }
   const { r, g, b, alpha } = c._rawRgb();
@@ -87,7 +85,7 @@ const apcaChannels = (c: Colordx, space: ApcaSpace): [number, number, number] =>
   if (p3.some((v) => v < 0 || v > 1)) {
     const [l, a, bb] = linearSrgbToOklab(lr, lg, lb);
     const lc = l > 1 - 1e-7 ? 1 : l < 1e-7 ? 0 : l;
-    p3 = toGamutCustom({ l: lc, a, b: bb, alpha }, oklabToLinearP3, p3FromLinear)!.linear as [number, number, number];
+    p3 = cssGamutMap({ l: lc, a, b: bb, alpha }, oklabToLinearP3, linearP3ToOklab).linear;
   }
   return [srgbFromLinear(p3[0]), srgbFromLinear(p3[1]), srgbFromLinear(p3[2])];
 };
@@ -117,7 +115,7 @@ const quantized = (C: typeof Colordx, l: number, c: number, h: number, alpha: nu
     return new C({ r: toByte(r), g: toByte(g), b: toByte(b), alpha });
   }
   const lab = { l, a: c * Math.cos(h * DEG), b: c * Math.sin(h * DEG), alpha };
-  const [pr, pg, pb] = toGamutCustom(lab, oklabToLinearP3, p3FromLinear)!.linear.map((v) =>
+  const [pr, pg, pb] = cssGamutMap(lab, oklabToLinearP3, linearP3ToOklab).linear.map((v) =>
     srgbToLinear(round(srgbFromLinear(v), 4))
   );
   return C._makeFromLinearSrgb(...linearP3ToSrgb(pr!, pg!, pb!), alpha, false);
