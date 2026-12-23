@@ -1,11 +1,6 @@
 import Color from 'colorjs.io';
 import { describe, expect, it } from 'vitest';
 import * as fn from '../src/fn.js';
-import { rgbToA98Raw } from '../src/colorModels/a98rgb.js';
-import { rgbToP3Raw } from '../src/colorModels/p3.js';
-import { rgbToProphotoRaw } from '../src/colorModels/prophoto.js';
-import { rgbToRec2020Raw } from '../src/colorModels/rec2020.js';
-import { rgbToSrgbLinearRaw } from '../src/colorModels/srgb-linear.js';
 import { Colordx, colordx, extend, inGamutSrgb } from '../src/index.js';
 import lab from '../src/plugins/lab.js';
 import names from '../src/plugins/names.js';
@@ -77,6 +72,50 @@ describe('@colordx/core/fn', () => {
     expect(fn.rgbToHex(fn.oklabToRgb(fn.rgbToOklab(rgb)))).toBe('#3b82f6');
     expect(fn.rgbToHex(fn.oklchToRgb(fn.rgbToOklch(rgb)))).toBe('#3b82f6');
     expect(fn.rgbToOklch(rgb).l).toBeCloseTo(c.toOklch().l, 5);
+  });
+
+  it('color-space converters keep channels and alpha unrounded', () => {
+    const rgb = { r: 12.3456789, g: 45.6789123, b: 200.123456, alpha: 0.123456 };
+    const back = [
+      fn.cmykToRgb(fn.rgbToCmyk(rgb)),
+      fn.labToRgb(fn.rgbToLab(rgb)),
+      fn.lchToRgb(fn.rgbToLch(rgb)),
+      fn.xyzToRgb(fn.rgbToXyz(rgb)),
+      fn.xyzD65ToRgb(fn.rgbToXyzD65(rgb)),
+      fn.p3ToRgb(fn.rgbToP3(rgb)),
+    ];
+    for (const b of back) {
+      expect(b.r).toBeCloseTo(rgb.r, 8);
+      expect(b.alpha).toBe(rgb.alpha);
+    }
+  });
+
+  it('color-space converters round-trip wide-gamut colors', () => {
+    const rgb = fn.parse('oklch(0.7 0.35 140)')!;
+    const roundTrips = [
+      fn.labToRgb(fn.rgbToLab(rgb)),
+      fn.lchToRgb(fn.rgbToLch(rgb)),
+      fn.xyzToRgb(fn.rgbToXyz(rgb)),
+      fn.xyzD65ToRgb(fn.rgbToXyzD65(rgb)),
+      fn.srgbLinearToRgb(fn.rgbToSrgbLinear(rgb)),
+      fn.p3ToRgb(fn.rgbToP3(rgb)),
+      fn.a98ToRgb(fn.rgbToA98(rgb)),
+      fn.prophotoToRgb(fn.rgbToProphoto(rgb)),
+      fn.rec2020ToRgb(fn.rgbToRec2020(rgb)),
+    ];
+    for (const back of roundTrips) {
+      expect(back.r).toBeCloseTo(rgb.r, 8);
+      expect(back.g).toBeCloseTo(rgb.g, 8);
+      expect(back.b).toBeCloseTo(rgb.b, 8);
+    }
+  });
+
+  it('cmyk clamps to sRGB in both directions', () => {
+    const green = fn.parseP3String('color(display-p3 0 1 0)')!;
+    expect(fn.rgbToCmyk(green)).toEqual({ c: 100, m: 0, y: 100, k: 0, alpha: 1 });
+    expect(fn.cmykToRgb({ c: 150, m: -20, y: 30, k: 0, alpha: 2 })).toEqual(
+      fn.cmykToRgb({ c: 100, m: 0, y: 30, k: 0, alpha: 1 })
+    );
   });
 
   it('converters return a new object on every call', () => {
@@ -166,11 +205,11 @@ describe('@colordx/core/fn', () => {
   });
 
   it.each([
-    ['toGamutSrgb', rgbToSrgbLinearRaw],
-    ['toGamutP3', rgbToP3Raw],
-    ['toGamutRec2020', rgbToRec2020Raw],
-    ['toGamutA98', rgbToA98Raw],
-    ['toGamutProphoto', rgbToProphotoRaw],
+    ['toGamutSrgb', fn.rgbToSrgbLinear],
+    ['toGamutP3', fn.rgbToP3],
+    ['toGamutRec2020', fn.rgbToRec2020],
+    ['toGamutA98', fn.rgbToA98],
+    ['toGamutProphoto', fn.rgbToProphoto],
   ] as const)('%s fits a color into its gamut, unrounded, and returns one that fits as is', (name, toSpace) => {
     for (const css of ['oklch(0.7 0.45 140)', 'oklch(0.5 0.4 180)', 'oklch(0.6 0.45 30 / 0.123456789)']) {
       const rgb = fn.parse(css)!;
@@ -191,11 +230,11 @@ describe('@colordx/core/fn', () => {
   });
 
   it.each([
-    ['inGamutSrgb', 'toGamutSrgb', rgbToSrgbLinearRaw],
-    ['inGamutP3', 'toGamutP3', rgbToP3Raw],
-    ['inGamutRec2020', 'toGamutRec2020', rgbToRec2020Raw],
-    ['inGamutA98', 'toGamutA98', rgbToA98Raw],
-    ['inGamutProphoto', 'toGamutProphoto', rgbToProphotoRaw],
+    ['inGamutSrgb', 'toGamutSrgb', fn.rgbToSrgbLinear],
+    ['inGamutP3', 'toGamutP3', fn.rgbToP3],
+    ['inGamutRec2020', 'toGamutRec2020', fn.rgbToRec2020],
+    ['inGamutA98', 'toGamutA98', fn.rgbToA98],
+    ['inGamutProphoto', 'toGamutProphoto', fn.rgbToProphoto],
   ] as const)('%s says whether every channel fits, and %s makes it true', (inGamut, toGamut, toSpace) => {
     const seen = new Set<boolean>();
     for (let l = 0.05; l < 1; l += 0.1) {

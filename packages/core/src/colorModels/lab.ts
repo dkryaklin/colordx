@@ -1,16 +1,8 @@
-import { clamp, isAnyNumber, isObject, round, sanitize } from '../helpers.js';
+import { clamp, isAnyNumber, isObject, sanitize } from '../helpers.js';
 import { SC, scanFunc, scanPctMask } from '../scan.js';
 import { linearToStoredRgb } from '../transfer.js';
 import type { LabColor, RgbColor, XyzColor } from '../types.js';
-import {
-  D50_WX as WX,
-  D50_WY as WY,
-  D50_WZ as WZ,
-  rgbToXyz,
-  rgbToXyzD65,
-  xyzD50ToLinearSrgb,
-  xyzToRgb,
-} from './xyz.js';
+import { D50_WX as WX, D50_WY as WY, D50_WZ as WZ, rgbToXyz, rgbToXyzD65, xyzD50ToLinearSrgb } from './xyz.js';
 
 const D65_WX = (0.3127 / 0.329) * 100;
 const D65_WY = 100;
@@ -21,16 +13,18 @@ const KAPPA = 24389 / 27;
 
 const f = (t: number) => (t > EPSILON ? Math.cbrt(t) : (KAPPA * t + 16) / 116);
 
-export const xyzToLab = ({ x, y, z, alpha }: XyzColor): LabColor => {
-  const fy = f(y / WY);
+const toLab = (x: number, y: number, z: number, alpha: number): LabColor => {
+  const fy = f(y);
   return {
     l: 116 * fy - 16,
-    a: 500 * (f(x / WX) - fy) || 0,
-    b: 200 * (fy - f(z / WZ)) || 0,
-    alpha: round(alpha, 3),
+    a: 500 * (f(x) - fy) || 0,
+    b: 200 * (fy - f(z)) || 0,
+    alpha,
     colorSpace: 'lab' as const,
   };
 };
+
+export const xyzToLab = ({ x, y, z, alpha }: XyzColor): LabColor => toLab(x / WX, y / WY, z / WZ, alpha);
 
 export const labToXyzValues = (l: number, a: number, b: number): [number, number, number] => {
   const fy = (l + 16) / 116;
@@ -60,15 +54,8 @@ export const labToXyz = ({ l, a, b, alpha }: LabColor): XyzColor => {
 export const rgbToLab = (rgb: RgbColor): LabColor => xyzToLab(rgbToXyz(rgb));
 
 export const rgbToLabD65 = (rgb: RgbColor): LabColor => {
-  const { x, y, z } = rgbToXyzD65(rgb);
-  const fy = f(y / D65_WY);
-  return {
-    l: 116 * fy - 16,
-    a: 500 * (f(x / D65_WX) - fy) || 0,
-    b: 200 * (fy - f(z / D65_WZ)) || 0,
-    alpha: round(rgb.alpha, 3),
-    colorSpace: 'lab' as const,
-  };
+  const { x, y, z, alpha } = rgbToXyzD65(rgb);
+  return toLab(x / D65_WX, y / D65_WY, z / D65_WZ, alpha);
 };
 
 export const labDeltaE2000 = (lab1: LabColor, lab2: LabColor, kL = 1, kC = 1, kH = 1): number => {
@@ -154,9 +141,7 @@ export const deltaE2000 = (
   return labDeltaE2000(convert(rgb1), convert(rgb2), kL, kC, kH);
 };
 
-export const labToRgb = (lab: LabColor): RgbColor => xyzToRgb(labToXyz(lab));
-
-export const labToRgbUnclamped = ({ l, a, b, alpha }: LabColor): RgbColor => {
+export const labToRgb = ({ l, a, b, alpha }: LabColor): RgbColor => {
   const [x, y, z] = labToXyzValues(l, a, b);
   const [lr, lg, lb] = xyzD50ToLinearSrgb(x, y, z);
   return linearToStoredRgb(lr, lg, lb, alpha);
@@ -165,7 +150,7 @@ export const labToRgbUnclamped = ({ l, a, b, alpha }: LabColor): RgbColor => {
 export const parseLabString = (input: unknown): RgbColor | null => {
   if (typeof input !== 'string' || !scanFunc(input, 'lab(', -1)) return null;
   const m = scanPctMask();
-  return labToRgbUnclamped({
+  return labToRgb({
     l: clamp(SC[0]!, 0, 100),
     a: m & 2 ? SC[1]! * 1.25 : SC[1]!,
     b: m & 4 ? SC[2]! * 1.25 : SC[2]!,
@@ -180,7 +165,7 @@ export const parseLabObject = (input: unknown): RgbColor | null => {
   if (!('l' in input && 'a' in input && 'b' in input)) return null;
   const { l, a, b, alpha = 1 } = input as { l: unknown; a: unknown; b: unknown; alpha?: unknown };
   if (!isAnyNumber(l) || !isAnyNumber(a) || !isAnyNumber(b) || !isAnyNumber(alpha)) return null;
-  return labToRgbUnclamped({
+  return labToRgb({
     l: clamp(sanitize(l), 0, 100),
     a: sanitize(a),
     b: sanitize(b),

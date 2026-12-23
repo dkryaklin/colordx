@@ -32,7 +32,7 @@ export const linearA98ToSrgb = (r: number, g: number, b: number): [number, numbe
   A9S_BG * g + A9S_BB * b,
 ];
 
-export const rgbToA98Raw = ({ r, g, b, alpha }: RgbColor): A98Color => {
+export const rgbToA98 = ({ r, g, b, alpha }: RgbColor): A98Color => {
   const [ar, ag, ab] = srgbLinearToA98Linear(byteToLinear(r), byteToLinear(g), byteToLinear(b));
   return {
     r: a98FromLinear(ar),
@@ -43,7 +43,7 @@ export const rgbToA98Raw = ({ r, g, b, alpha }: RgbColor): A98Color => {
   };
 };
 
-const a98ToRgbUnclamped = ({ r, g, b, alpha }: A98Color): RgbColor => {
+export const a98ToRgb = ({ r, g, b, alpha }: A98Color): RgbColor => {
   const [sr, sg, sb] = linearA98ToSrgb(a98ToLinear(r), a98ToLinear(g), a98ToLinear(b));
   return linearToStoredRgb(sr, sg, sb, alpha);
 };
@@ -54,7 +54,7 @@ export const parseA98Object = (input: unknown): RgbColor | null => {
   if (!('r' in input && 'g' in input && 'b' in input)) return null;
   const { r, g, b, alpha = alphaAlias(input) } = input as { r: unknown; g: unknown; b: unknown; alpha?: unknown };
   if (!isAnyNumber(r) || !isAnyNumber(g) || !isAnyNumber(b) || !isAnyNumber(alpha)) return null;
-  return a98ToRgbUnclamped({
+  return a98ToRgb({
     r: sanitize(r),
     g: sanitize(g),
     b: sanitize(b),
@@ -65,7 +65,7 @@ export const parseA98Object = (input: unknown): RgbColor | null => {
 
 export const parseA98String = (input: unknown): RgbColor | null =>
   scanColorRgb(input, 'color(a98-rgb ')
-    ? a98ToRgbUnclamped({ r: SC[0]!, g: SC[1]!, b: SC[2]!, alpha: SC[3]!, colorSpace: 'a98-rgb' })
+    ? a98ToRgb({ r: SC[0]!, g: SC[1]!, b: SC[2]!, alpha: SC[3]!, colorSpace: 'a98-rgb' })
     : null;
 
 export const oklabToLinearA98 = (l: number, a: number, b: number): [number, number, number] =>

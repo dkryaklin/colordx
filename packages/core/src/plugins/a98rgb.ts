@@ -3,7 +3,7 @@ import {
   oklabToLinearA98,
   parseA98Object,
   parseA98String,
-  rgbToA98Raw,
+  rgbToA98,
   srgbLinearToA98Linear,
   srgbLinearToA98LinearInto,
   toGamutA98,
@@ -86,7 +86,7 @@ const a98: Plugin = (ColordxClass, parsers, formatParsers) => {
     return mapped === rgb ? color : ColordxClass._makeFromStoredRgb(mapped);
   };
   ColordxClass.prototype.toA98 = function (precision = 4) {
-    const { r, g, b, alpha } = rgbToA98Raw(this._rawRgb());
+    const { r, g, b, alpha } = rgbToA98(this._rawRgb());
     return {
       r: round(r, precision),
       g: round(g, precision),

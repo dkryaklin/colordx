@@ -3,7 +3,7 @@ import {
   oklabToLinearRec2020,
   parseRec2020Object,
   parseRec2020String,
-  rgbToRec2020Raw,
+  rgbToRec2020,
   srgbLinearToRec2020Linear,
   srgbLinearToRec2020LinearInto,
   toGamutRec2020,
@@ -87,7 +87,7 @@ const rec2020: Plugin = (ColordxClass, parsers, formatParsers) => {
     return mapped === rgb ? color : ColordxClass._makeFromStoredRgb(mapped);
   };
   ColordxClass.prototype.toRec2020 = function (precision = 5) {
-    const { r, g, b, alpha } = rgbToRec2020Raw(this._rawRgb());
+    const { r, g, b, alpha } = rgbToRec2020(this._rawRgb());
     return {
       r: round(r, precision),
       g: round(g, precision),

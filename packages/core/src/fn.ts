@@ -19,15 +19,44 @@ export { okhslToRgb, parseOkhslObject, parseOkhslString, rgbToOkhsl } from './co
 export { okhsvToRgb, parseOkhsvObject, parseOkhsvString, rgbToOkhsv } from './colorModels/okhsv.js';
 export { toGamutSrgb } from './gamut.js';
 export { NAMES, parseNameString } from './plugins/names.js';
-export { deltaE2000, parseLabObject, parseLabString } from './colorModels/lab.js';
-export { parseLchObject, parseLchString } from './colorModels/lch.js';
-export { parseXyzD50String, parseXyzD65Object, parseXyzD65String, parseXyzObject } from './colorModels/xyz.js';
-export { parseCmykObject, parseCmykString } from './colorModels/cmyk.js';
-export { inGamutSrgb, parseSrgbLinearObject, parseSrgbLinearString } from './colorModels/srgb-linear.js';
-export { inGamutP3, parseP3Object, parseP3String, toGamutP3 } from './colorModels/p3.js';
-export { inGamutA98, parseA98Object, parseA98String, toGamutA98 } from './colorModels/a98rgb.js';
-export { inGamutProphoto, parseProphotoObject, parseProphotoString, toGamutProphoto } from './colorModels/prophoto.js';
-export { inGamutRec2020, parseRec2020Object, parseRec2020String, toGamutRec2020 } from './colorModels/rec2020.js';
+export { deltaE2000, labToRgb, parseLabObject, parseLabString, rgbToLab } from './colorModels/lab.js';
+export { lchToRgb, parseLchObject, parseLchString, rgbToLch } from './colorModels/lch.js';
+export {
+  parseXyzD50String,
+  parseXyzD65Object,
+  parseXyzD65String,
+  parseXyzObject,
+  rgbToXyz,
+  rgbToXyzD65,
+  xyzD65ToRgb,
+  xyzToRgb,
+} from './colorModels/xyz.js';
+export { cmykToRgb, parseCmykObject, parseCmykString, rgbToCmyk } from './colorModels/cmyk.js';
+export {
+  inGamutSrgb,
+  parseSrgbLinearObject,
+  parseSrgbLinearString,
+  rgbToSrgbLinear,
+  srgbLinearToRgb,
+} from './colorModels/srgb-linear.js';
+export { inGamutP3, p3ToRgb, parseP3Object, parseP3String, rgbToP3, toGamutP3 } from './colorModels/p3.js';
+export { a98ToRgb, inGamutA98, parseA98Object, parseA98String, rgbToA98, toGamutA98 } from './colorModels/a98rgb.js';
+export {
+  inGamutProphoto,
+  parseProphotoObject,
+  parseProphotoString,
+  prophotoToRgb,
+  rgbToProphoto,
+  toGamutProphoto,
+} from './colorModels/prophoto.js';
+export {
+  inGamutRec2020,
+  parseRec2020Object,
+  parseRec2020String,
+  rec2020ToRgb,
+  rgbToRec2020,
+  toGamutRec2020,
+} from './colorModels/rec2020.js';
 export type { DeltaE2000Options } from './colorModels/lab.js';
 export type {
   A98Color,

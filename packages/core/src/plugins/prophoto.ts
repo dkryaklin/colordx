@@ -3,7 +3,7 @@ import {
   oklabToLinearProphoto,
   parseProphotoObject,
   parseProphotoString,
-  rgbToProphotoRaw,
+  rgbToProphoto,
   srgbLinearToProphotoLinear,
   srgbLinearToProphotoLinearInto,
   toGamutProphoto,
@@ -92,7 +92,7 @@ const prophoto: Plugin = (ColordxClass, parsers, formatParsers) => {
     return mapped === rgb ? color : ColordxClass._makeFromStoredRgb(mapped);
   };
   ColordxClass.prototype.toProphoto = function (precision = 5) {
-    const { r, g, b, alpha } = rgbToProphotoRaw(this._rawRgb());
+    const { r, g, b, alpha } = rgbToProphoto(this._rawRgb());
     return {
       r: round(r, precision),
       g: round(g, precision),

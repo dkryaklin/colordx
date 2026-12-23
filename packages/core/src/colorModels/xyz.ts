@@ -1,8 +1,7 @@
-import { alphaAlias, clamp, hasBrand, isAnyNumber, isObject, round, sanitize } from '../helpers.js';
+import { alphaAlias, clamp, hasBrand, isAnyNumber, isObject, sanitize } from '../helpers.js';
 import { SC, scanFunc, scanPctMask } from '../scan.js';
-import { byteToLinear, linearToStoredRgb, srgbFromLinear } from '../transfer.js';
+import { byteToLinear, linearToStoredRgb } from '../transfer.js';
 import type { RgbColor, XyzColor, XyzD65Color } from '../types.js';
-import { clampRgb } from './rgb.js';
 
 export const D50_WX = (0.3457 / 0.3585) * 100;
 export const D50_WY = 100;
@@ -56,7 +55,7 @@ export const rgbToXyzD65 = ({ r, g, b, alpha }: RgbColor): XyzD65Color => {
     x: 100 * (S_XR * lr + S_XG * lg + S_XB * lb),
     y: 100 * (S_YR * lr + S_YG * lg + S_YB * lb),
     z: 100 * (S_ZR * lr + S_ZG * lg + S_ZB * lb),
-    alpha: clamp(round(alpha, 3), 0, 1),
+    alpha,
     colorSpace: 'xyz-d65' as const,
   };
 };
@@ -67,7 +66,7 @@ const xyzD65ToLinearSrgb = (x: number, y: number, z: number): [number, number, n
   X_BX * x + X_BY * y + X_BZ * z,
 ];
 
-const xyzD65ToRgbUnclamped = ({ x, y, z, alpha }: XyzD65Color): RgbColor => {
+export const xyzD65ToRgb = ({ x, y, z, alpha }: XyzD65Color): RgbColor => {
   const [lr, lg, lb] = xyzD65ToLinearSrgb(x, y, z);
   return linearToStoredRgb(lr, lg, lb, alpha);
 };
@@ -83,7 +82,7 @@ export const rgbToXyz = ({ r, g, b, alpha }: RgbColor): XyzColor => {
     x: D65_TO_D50_XX * xd65 + D65_TO_D50_XY * yd65 + D65_TO_D50_XZ * zd65,
     y: D65_TO_D50_YX * xd65 + D65_TO_D50_YY * yd65 + D65_TO_D50_YZ * zd65,
     z: D65_TO_D50_ZX * xd65 + D65_TO_D50_ZY * yd65 + D65_TO_D50_ZZ * zd65,
-    alpha: clamp(round(alpha, 3), 0, 1),
+    alpha,
   };
 };
 
@@ -109,16 +108,6 @@ export const xyzD50ToLinearSrgb = (x: number, y: number, z: number): [number, nu
 
 export const xyzToRgb = ({ x, y, z, alpha }: XyzColor): RgbColor => {
   const [lr, lg, lb] = xyzD50ToLinearSrgb(x, y, z);
-  return clampRgb({
-    r: srgbFromLinear(lr) * 255,
-    g: srgbFromLinear(lg) * 255,
-    b: srgbFromLinear(lb) * 255,
-    alpha,
-  });
-};
-
-const xyzToRgbUnclamped = ({ x, y, z, alpha }: XyzColor): RgbColor => {
-  const [lr, lg, lb] = xyzD50ToLinearSrgb(x, y, z);
   return linearToStoredRgb(lr, lg, lb, alpha);
 };
 
@@ -128,7 +117,7 @@ export const parseXyzObject = (input: unknown): RgbColor | null => {
   if (!('x' in input && 'y' in input && 'z' in input)) return null;
   const { x, y, z, alpha = alphaAlias(input) } = input as { x: unknown; y: unknown; z: unknown; alpha?: unknown };
   if (!isAnyNumber(x) || !isAnyNumber(y) || !isAnyNumber(z) || !isAnyNumber(alpha)) return null;
-  return xyzToRgbUnclamped({
+  return xyzToRgb({
     x: sanitize(x),
     y: sanitize(y),
     z: sanitize(z),
@@ -142,7 +131,7 @@ export const parseXyzD65Object = (input: unknown): RgbColor | null => {
   if (!('x' in input && 'y' in input && 'z' in input)) return null;
   const { x, y, z, alpha = alphaAlias(input) } = input as { x: unknown; y: unknown; z: unknown; alpha?: unknown };
   if (!isAnyNumber(x) || !isAnyNumber(y) || !isAnyNumber(z) || !isAnyNumber(alpha)) return null;
-  return xyzD65ToRgbUnclamped({
+  return xyzD65ToRgb({
     x: sanitize(x),
     y: sanitize(y),
     z: sanitize(z),
@@ -161,11 +150,11 @@ const scanXyz = (input: unknown, prefix: string): boolean => {
 
 export const parseXyzD65String = (input: unknown): RgbColor | null =>
   scanXyz(input, 'color(xyz ') || scanXyz(input, 'color(xyz-d65 ')
-    ? xyzD65ToRgbUnclamped({ x: SC[0]!, y: SC[1]!, z: SC[2]!, alpha: SC[3]!, colorSpace: 'xyz-d65' })
+    ? xyzD65ToRgb({ x: SC[0]!, y: SC[1]!, z: SC[2]!, alpha: SC[3]!, colorSpace: 'xyz-d65' })
     : null;
 
 export const parseXyzD50String = (input: unknown): RgbColor | null =>
-  scanXyz(input, 'color(xyz-d50 ') ? xyzToRgbUnclamped({ x: SC[0]!, y: SC[1]!, z: SC[2]!, alpha: SC[3]! }) : null;
+  scanXyz(input, 'color(xyz-d50 ') ? xyzToRgb({ x: SC[0]!, y: SC[1]!, z: SC[2]!, alpha: SC[3]! }) : null;
 parseXyzObject.inputKind = 'object' as const;
 parseXyzD65Object.inputKind = 'object' as const;
 parseXyzD65String.inputKind = 'string' as const;

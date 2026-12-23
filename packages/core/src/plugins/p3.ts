@@ -3,7 +3,7 @@ import {
   oklabToLinearP3,
   parseP3Object,
   parseP3String,
-  rgbToP3Raw,
+  rgbToP3,
   srgbLinearToP3Linear,
   srgbLinearToP3LinearInto,
   toGamutP3,
@@ -86,7 +86,7 @@ const p3: Plugin = (ColordxClass, parsers, formatParsers) => {
     return mapped === rgb ? color : ColordxClass._makeFromStoredRgb(mapped);
   };
   ColordxClass.prototype.toP3 = function (precision = 4) {
-    const { r, g, b, alpha } = rgbToP3Raw(this._rawRgb());
+    const { r, g, b, alpha } = rgbToP3(this._rawRgb());
     return {
       r: round(r, precision),
       g: round(g, precision),
