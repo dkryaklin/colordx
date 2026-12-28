@@ -1,9 +1,10 @@
-import { isLinearInGamut, toGamutRgb } from '../gamut.js';
+import { type GamutSpace, fitOklab, fitRgb, oklabFits, rgbFits } from '../gamut.js';
 import { alphaAlias, clamp, isAnyNumber, isObject, sanitize } from '../helpers.js';
 import { SC, scanColorRgb } from '../scan.js';
 import { byteToLinear, linearToStoredRgb, rec2020FromLinear, rec2020ToLinear } from '../transfer.js';
-import type { Rec2020Color, RgbColor } from '../types.js';
+import type { OklabColor, OklchColor, Rec2020Color, RgbColor } from '../types.js';
 import { linearSrgbToOklab, oklabToLinear, oklabToLinearInto } from './oklab.js';
+import { oklchToOklab } from './oklch.js';
 
 const SR2_RR = 0.627403895934699,
   SR2_RG = 0.3292830383778836,
@@ -92,13 +93,30 @@ export const oklabToLinearRec2020Into = (out: Float64Array | number[], l: number
   srgbLinearToRec2020LinearInto(out, out[0]!, out[1]!, out[2]!);
 };
 
-const linearRec2020ToOklab = (r: number, g: number, b: number): [number, number, number] =>
+export const linearRec2020ToOklab = (r: number, g: number, b: number): [number, number, number] =>
   linearSrgbToOklab(...linearRec2020ToSrgb(r, g, b));
 
-/** True when an RGB color is inside Rec.2020, reading its channels as they are. */
-export const inGamutRec2020 = ({ r, g, b }: RgbColor): boolean =>
-  isLinearInGamut(...srgbLinearToRec2020Linear(byteToLinear(r), byteToLinear(g), byteToLinear(b)));
+const REC2020_GAMUT: GamutSpace = {
+  fromOklab: oklabToLinearRec2020,
+  toOklab: linearRec2020ToOklab,
+  fromSrgb: srgbLinearToRec2020Linear,
+  toSrgb: linearRec2020ToSrgb,
+};
 
-/** Maps an RGB color into Rec.2020 with CSS Color 4 gamut mapping, keeping lightness and hue. Returns `rgb` itself when it already fits. */
-export const toGamutRec2020 = (rgb: RgbColor): RgbColor =>
-  toGamutRgb(rgb, oklabToLinearRec2020, linearRec2020ToOklab, linearRec2020ToSrgb);
+/** True when an RGB color is inside Rec.2020, reading its channels as they are. */
+export const rgbInGamutRec2020 = (rgb: RgbColor): boolean => rgbFits(rgb, srgbLinearToRec2020Linear);
+
+/** True when an OKLab color is inside Rec.2020. */
+export const oklabInGamutRec2020 = (oklab: OklabColor): boolean => oklabFits(oklab, oklabToLinearRec2020);
+
+/** True when an OKLCh color is inside Rec.2020. */
+export const oklchInGamutRec2020 = (oklch: OklchColor): boolean => oklabInGamutRec2020(oklchToOklab(oklch));
+
+/** Maps an RGB color into Rec.2020 by lowering its chroma, as CSS Color 4 does. Returns `rgb` when it fits with no tolerance. */
+export const rgbToGamutRec2020 = (rgb: RgbColor): RgbColor => fitRgb(rgb, REC2020_GAMUT);
+
+/** Maps an OKLab color into Rec.2020 by lowering its chroma, as CSS Color 4 does, and returns it as RGB. */
+export const oklabToGamutRec2020 = (oklab: OklabColor): RgbColor => fitOklab(oklab, REC2020_GAMUT);
+
+/** Maps an OKLCh color into Rec.2020 by lowering its chroma, as CSS Color 4 does, and returns it as RGB. */
+export const oklchToGamutRec2020 = (oklch: OklchColor): RgbColor => oklabToGamutRec2020(oklchToOklab(oklch));

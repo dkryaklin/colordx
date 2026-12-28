@@ -1,15 +1,16 @@
 import { labToLinearSrgb, labToLinearSrgbInto, oklchToLinear, oklchToLinearInto } from '../channels.js';
 import {
+  linearRec2020ToOklab,
+  linearRec2020ToSrgb,
   oklabToLinearRec2020,
   parseRec2020Object,
   parseRec2020String,
   rgbToRec2020,
   srgbLinearToRec2020Linear,
   srgbLinearToRec2020LinearInto,
-  toGamutRec2020,
 } from '../colorModels/rec2020.js';
 import type { Colordx, Plugin } from '../colordx.js';
-import { inGamutCustom } from '../gamut.js';
+import { inGamutCustom, toGamutCustom } from '../gamut.js';
 import { fixedNotation, round } from '../helpers.js';
 import { rec2020FromLinear } from '../transfer.js';
 import type { AnyColor, ColorParser, Rec2020Color } from '../types.js';
@@ -81,10 +82,11 @@ export const inGamutRec2020 = (input: AnyColor | Colordx): boolean =>
 
 const rec2020: Plugin = (ColordxClass, parsers, formatParsers) => {
   ColordxClass.toGamutRec2020 = (input: AnyColor | Colordx) => {
-    const color = new ColordxClass(input);
-    const rgb = color._rawRgb();
-    const mapped = toGamutRec2020(rgb);
-    return mapped === rgb ? color : ColordxClass._makeFromStoredRgb(mapped);
+    const mapped = toGamutCustom(input, oklabToLinearRec2020, linearRec2020ToOklab, parseRec2020);
+    if (mapped === null || mapped.inGamut) return new ColordxClass(input);
+    const [lrR, lrG, lrB] = mapped.linear;
+    const [lr, lg, lb] = linearRec2020ToSrgb(lrR, lrG, lrB);
+    return ColordxClass._makeFromLinearSrgb(lr, lg, lb, mapped.alpha, false);
   };
   ColordxClass.prototype.toRec2020 = function (precision = 5) {
     const { r, g, b, alpha } = rgbToRec2020(this._rawRgb());

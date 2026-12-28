@@ -14,11 +14,12 @@ const clampLch = (lch: Omit<LchColor, 'colorSpace'>): LchColor => ({
 export const rgbToLch = (rgb: RgbColor): LchColor => {
   const lab = rgbToLab(rgb);
   const c = Math.sqrt(lab.a ** 2 + lab.b ** 2);
-  const h = (Math.atan2(lab.b, lab.a) / Math.PI) * 180;
+  const angle = (Math.atan2(lab.b, lab.a) / Math.PI) * 180;
+  const h = angle < 0 ? angle + 360 : angle;
   return {
     l: lab.l,
     c,
-    h: c < 0.0015 ? 0 : h < 0 ? h + 360 : h,
+    h: c < 0.0015 || h === 360 ? 0 : h,
     alpha: lab.alpha,
     colorSpace: 'lch',
   };

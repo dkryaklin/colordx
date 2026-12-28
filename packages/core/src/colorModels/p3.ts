@@ -1,9 +1,10 @@
-import { isLinearInGamut, toGamutRgb } from '../gamut.js';
+import { type GamutSpace, fitOklab, fitRgb, oklabFits, rgbFits } from '../gamut.js';
 import { alphaAlias, clamp, isAnyNumber, isObject, sanitize } from '../helpers.js';
 import { SC, scanColorRgb } from '../scan.js';
 import { byteToLinear, linearToStoredRgb, srgbFromLinear, srgbToLinear } from '../transfer.js';
-import type { P3Color, RgbColor } from '../types.js';
+import type { OklabColor, OklchColor, P3Color, RgbColor } from '../types.js';
 import { linearSrgbToOklab, oklabToLinear, oklabToLinearInto } from './oklab.js';
+import { oklchToOklab } from './oklch.js';
 
 const SP3_RR = 0.8224619687143623,
   SP3_RG = 0.17753803128563772;
@@ -91,9 +92,27 @@ export const oklabToLinearP3Into = (out: Float64Array | number[], l: number, a: 
 export const linearP3ToOklab = (r: number, g: number, b: number): [number, number, number] =>
   linearSrgbToOklab(...linearP3ToSrgb(r, g, b));
 
-/** True when an RGB color is inside Display-P3, reading its channels as they are. */
-export const inGamutP3 = ({ r, g, b }: RgbColor): boolean =>
-  isLinearInGamut(...srgbLinearToP3Linear(byteToLinear(r), byteToLinear(g), byteToLinear(b)));
+const P3_GAMUT: GamutSpace = {
+  fromOklab: oklabToLinearP3,
+  toOklab: linearP3ToOklab,
+  fromSrgb: srgbLinearToP3Linear,
+  toSrgb: linearP3ToSrgb,
+};
 
-/** Maps an RGB color into Display-P3 with CSS Color 4 gamut mapping, keeping lightness and hue. Returns `rgb` itself when it already fits. */
-export const toGamutP3 = (rgb: RgbColor): RgbColor => toGamutRgb(rgb, oklabToLinearP3, linearP3ToOklab, linearP3ToSrgb);
+/** True when an RGB color is inside Display-P3, reading its channels as they are. */
+export const rgbInGamutP3 = (rgb: RgbColor): boolean => rgbFits(rgb, srgbLinearToP3Linear);
+
+/** True when an OKLab color is inside Display-P3. */
+export const oklabInGamutP3 = (oklab: OklabColor): boolean => oklabFits(oklab, oklabToLinearP3);
+
+/** True when an OKLCh color is inside Display-P3. */
+export const oklchInGamutP3 = (oklch: OklchColor): boolean => oklabInGamutP3(oklchToOklab(oklch));
+
+/** Maps an RGB color into Display-P3 by lowering its chroma, as CSS Color 4 does. Returns `rgb` when it fits with no tolerance. */
+export const rgbToGamutP3 = (rgb: RgbColor): RgbColor => fitRgb(rgb, P3_GAMUT);
+
+/** Maps an OKLab color into Display-P3 by lowering its chroma, as CSS Color 4 does, and returns it as RGB. */
+export const oklabToGamutP3 = (oklab: OklabColor): RgbColor => fitOklab(oklab, P3_GAMUT);
+
+/** Maps an OKLCh color into Display-P3 by lowering its chroma, as CSS Color 4 does, and returns it as RGB. */
+export const oklchToGamutP3 = (oklch: OklchColor): RgbColor => oklabToGamutP3(oklchToOklab(oklch));

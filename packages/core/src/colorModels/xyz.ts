@@ -155,7 +155,3 @@ export const parseXyzD65String = (input: unknown): RgbColor | null =>
 
 export const parseXyzD50String = (input: unknown): RgbColor | null =>
   scanXyz(input, 'color(xyz-d50 ') ? xyzToRgb({ x: SC[0]!, y: SC[1]!, z: SC[2]!, alpha: SC[3]! }) : null;
-parseXyzObject.inputKind = 'object' as const;
-parseXyzD65Object.inputKind = 'object' as const;
-parseXyzD65String.inputKind = 'string' as const;
-parseXyzD50String.inputKind = 'string' as const;

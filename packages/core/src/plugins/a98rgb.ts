@@ -1,15 +1,16 @@
 import { labToLinearSrgb, labToLinearSrgbInto, oklchToLinear, oklchToLinearInto } from '../channels.js';
 import {
+  linearA98ToOklab,
+  linearA98ToSrgb,
   oklabToLinearA98,
   parseA98Object,
   parseA98String,
   rgbToA98,
   srgbLinearToA98Linear,
   srgbLinearToA98LinearInto,
-  toGamutA98,
 } from '../colorModels/a98rgb.js';
 import type { Colordx, Plugin } from '../colordx.js';
-import { inGamutCustom } from '../gamut.js';
+import { inGamutCustom, toGamutCustom } from '../gamut.js';
 import { fixedNotation, round } from '../helpers.js';
 import { a98FromLinear } from '../transfer.js';
 import type { A98Color, AnyColor, ColorParser } from '../types.js';
@@ -80,10 +81,11 @@ export const inGamutA98 = (input: AnyColor | Colordx): boolean => inGamutCustom(
 
 const a98: Plugin = (ColordxClass, parsers, formatParsers) => {
   ColordxClass.toGamutA98 = (input: AnyColor | Colordx) => {
-    const color = new ColordxClass(input);
-    const rgb = color._rawRgb();
-    const mapped = toGamutA98(rgb);
-    return mapped === rgb ? color : ColordxClass._makeFromStoredRgb(mapped);
+    const mapped = toGamutCustom(input, oklabToLinearA98, linearA98ToOklab, parseA98);
+    if (mapped === null || mapped.inGamut) return new ColordxClass(input);
+    const [lrR, lrG, lrB] = mapped.linear;
+    const [lr, lg, lb] = linearA98ToSrgb(lrR, lrG, lrB);
+    return ColordxClass._makeFromLinearSrgb(lr, lg, lb, mapped.alpha, false);
   };
   ColordxClass.prototype.toA98 = function (precision = 4) {
     const { r, g, b, alpha } = rgbToA98(this._rawRgb());

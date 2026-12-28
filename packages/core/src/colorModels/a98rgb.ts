@@ -1,9 +1,10 @@
-import { isLinearInGamut, toGamutRgb } from '../gamut.js';
+import { type GamutSpace, fitOklab, fitRgb, oklabFits, rgbFits } from '../gamut.js';
 import { alphaAlias, clamp, isAnyNumber, isObject, sanitize } from '../helpers.js';
 import { SC, scanColorRgb } from '../scan.js';
 import { a98FromLinear, a98ToLinear, byteToLinear, linearToStoredRgb } from '../transfer.js';
-import type { A98Color, RgbColor } from '../types.js';
+import type { A98Color, OklabColor, OklchColor, RgbColor } from '../types.js';
 import { linearSrgbToOklab, oklabToLinear } from './oklab.js';
+import { oklchToOklab } from './oklch.js';
 
 const SA9_RR = 0.71512560685562476,
   SA9_RG = 0.2848743931443754;
@@ -71,13 +72,30 @@ export const parseA98String = (input: unknown): RgbColor | null =>
 export const oklabToLinearA98 = (l: number, a: number, b: number): [number, number, number] =>
   srgbLinearToA98Linear(...oklabToLinear(l, a, b));
 
-const linearA98ToOklab = (r: number, g: number, b: number): [number, number, number] =>
+export const linearA98ToOklab = (r: number, g: number, b: number): [number, number, number] =>
   linearSrgbToOklab(...linearA98ToSrgb(r, g, b));
 
-/** True when an RGB color is inside A98, reading its channels as they are. */
-export const inGamutA98 = ({ r, g, b }: RgbColor): boolean =>
-  isLinearInGamut(...srgbLinearToA98Linear(byteToLinear(r), byteToLinear(g), byteToLinear(b)));
+const A98_GAMUT: GamutSpace = {
+  fromOklab: oklabToLinearA98,
+  toOklab: linearA98ToOklab,
+  fromSrgb: srgbLinearToA98Linear,
+  toSrgb: linearA98ToSrgb,
+};
 
-/** Maps an RGB color into A98 with CSS Color 4 gamut mapping, keeping lightness and hue. Returns `rgb` itself when it already fits. */
-export const toGamutA98 = (rgb: RgbColor): RgbColor =>
-  toGamutRgb(rgb, oklabToLinearA98, linearA98ToOklab, linearA98ToSrgb);
+/** True when an RGB color is inside A98, reading its channels as they are. */
+export const rgbInGamutA98 = (rgb: RgbColor): boolean => rgbFits(rgb, srgbLinearToA98Linear);
+
+/** True when an OKLab color is inside A98. */
+export const oklabInGamutA98 = (oklab: OklabColor): boolean => oklabFits(oklab, oklabToLinearA98);
+
+/** True when an OKLCh color is inside A98. */
+export const oklchInGamutA98 = (oklch: OklchColor): boolean => oklabInGamutA98(oklchToOklab(oklch));
+
+/** Maps an RGB color into A98 by lowering its chroma, as CSS Color 4 does. Returns `rgb` when it fits with no tolerance. */
+export const rgbToGamutA98 = (rgb: RgbColor): RgbColor => fitRgb(rgb, A98_GAMUT);
+
+/** Maps an OKLab color into A98 by lowering its chroma, as CSS Color 4 does, and returns it as RGB. */
+export const oklabToGamutA98 = (oklab: OklabColor): RgbColor => fitOklab(oklab, A98_GAMUT);
+
+/** Maps an OKLCh color into A98 by lowering its chroma, as CSS Color 4 does, and returns it as RGB. */
+export const oklchToGamutA98 = (oklch: OklchColor): RgbColor => oklabToGamutA98(oklchToOklab(oklch));

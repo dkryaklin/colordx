@@ -1,9 +1,18 @@
-import { clamp, isAnyNumber, isObject, sanitize } from '../helpers.js';
+import { clamp, isAnyNumber, isObject, optionsOf, round, sanitize } from '../helpers.js';
 import { SC, scanFunc, scanPctMask } from '../scan.js';
 import { linearToStoredRgb } from '../transfer.js';
 import type { LabColor, RgbColor, XyzColor } from '../types.js';
-import { D50_WX as WX, D50_WY as WY, D50_WZ as WZ, rgbToXyz, rgbToXyzD65, xyzD50ToLinearSrgb } from './xyz.js';
+import {
+  D50_WX as WX,
+  D50_WY as WY,
+  D50_WZ as WZ,
+  rgbToXyz,
+  rgbToXyzD65,
+  xyzD50ToLinearSrgb,
+  xyzD50ToLinearSrgbInto,
+} from './xyz.js';
 
+const DEG_TO_RAD = Math.PI / 180;
 const D65_WX = (0.3127 / 0.329) * 100;
 const D65_WY = 100;
 const D65_WZ = ((1 - 0.3127 - 0.329) / 0.329) * 100;
@@ -13,20 +22,18 @@ const KAPPA = 24389 / 27;
 
 const f = (t: number) => (t > EPSILON ? Math.cbrt(t) : (KAPPA * t + 16) / 116);
 
-const toLab = (x: number, y: number, z: number, alpha: number): LabColor => {
-  const fy = f(y);
+export const xyzToLab = ({ x, y, z, alpha }: XyzColor): LabColor => {
+  const fy = f(y / WY);
   return {
     l: 116 * fy - 16,
-    a: 500 * (f(x) - fy) || 0,
-    b: 200 * (fy - f(z)) || 0,
+    a: 500 * (f(x / WX) - fy) || 0,
+    b: 200 * (fy - f(z / WZ)) || 0,
     alpha,
     colorSpace: 'lab' as const,
   };
 };
 
-export const xyzToLab = ({ x, y, z, alpha }: XyzColor): LabColor => toLab(x / WX, y / WY, z / WZ, alpha);
-
-export const labToXyzValues = (l: number, a: number, b: number): [number, number, number] => {
+const labToXyzValues = (l: number, a: number, b: number): [number, number, number] => {
   const fy = (l + 16) / 116;
   const fx = a / 500 + fy;
   const fz = fy - b / 200;
@@ -37,13 +44,37 @@ export const labToXyzValues = (l: number, a: number, b: number): [number, number
   ];
 };
 
-export const labToXyzValuesInto = (out: Float64Array | number[], l: number, a: number, b: number): void => {
+const labToXyzValuesInto = (out: Float64Array | number[], l: number, a: number, b: number): void => {
   const fy = (l + 16) / 116;
   const fx = a / 500 + fy;
   const fz = fy - b / 200;
   out[0] = (fx ** 3 > EPSILON ? fx ** 3 : (116 * fx - 16) / KAPPA) * WX;
   out[1] = (l > 8 ? fy ** 3 : l / KAPPA) * WY;
   out[2] = (fz ** 3 > EPSILON ? fz ** 3 : (116 * fz - 16) / KAPPA) * WZ;
+};
+
+/** CIE Lab (D50) → unclamped linear sRGB `[r, g, b]`. Channels outside [0, 1] are out of gamut. */
+export const labToLinearSrgb = (l: number, a: number, b: number): [number, number, number] => {
+  const [x, y, z] = labToXyzValues(l, a, b);
+  return xyzD50ToLinearSrgb(x, y, z);
+};
+
+/** Zero-allocation sibling of `labToLinearSrgb` — writes `[lr, lg, lb]` into `out`. */
+export const labToLinearSrgbInto = (out: Float64Array | number[], l: number, a: number, b: number): void => {
+  labToXyzValuesInto(out, l, a, b);
+  xyzD50ToLinearSrgbInto(out, out[0]!, out[1]!, out[2]!);
+};
+
+/** CIE LCh (D50) → unclamped linear sRGB `[r, g, b]`. Channels outside [0, 1] are out of gamut. */
+export const lchToLinearSrgb = (l: number, c: number, h: number): [number, number, number] => {
+  const hRad = h * DEG_TO_RAD;
+  return labToLinearSrgb(l, c * Math.cos(hRad), c * Math.sin(hRad));
+};
+
+/** Zero-allocation sibling of `lchToLinearSrgb` — writes `[lr, lg, lb]` into `out`. */
+export const lchToLinearSrgbInto = (out: Float64Array | number[], l: number, c: number, h: number): void => {
+  const hRad = h * DEG_TO_RAD;
+  labToLinearSrgbInto(out, l, c * Math.cos(hRad), c * Math.sin(hRad));
 };
 
 export const labToXyz = ({ l, a, b, alpha }: LabColor): XyzColor => {
@@ -54,11 +85,18 @@ export const labToXyz = ({ l, a, b, alpha }: LabColor): XyzColor => {
 export const rgbToLab = (rgb: RgbColor): LabColor => xyzToLab(rgbToXyz(rgb));
 
 export const rgbToLabD65 = (rgb: RgbColor): LabColor => {
-  const { x, y, z, alpha } = rgbToXyzD65(rgb);
-  return toLab(x / D65_WX, y / D65_WY, z / D65_WZ, alpha);
+  const { x, y, z } = rgbToXyzD65(rgb);
+  const fy = f(y / D65_WY);
+  return {
+    l: 116 * fy - 16,
+    a: 500 * (f(x / D65_WX) - fy) || 0,
+    b: 200 * (fy - f(z / D65_WZ)) || 0,
+    alpha: round(rgb.alpha, 3),
+    colorSpace: 'lab' as const,
+  };
 };
 
-export const labDeltaE2000 = (lab1: LabColor, lab2: LabColor, kL = 1, kC = 1, kH = 1): number => {
+export const deltaE2000 = (lab1: LabColor, lab2: LabColor, kL = 1, kC = 1, kH = 1): number => {
   const { l: L1, a: a1, b: b1 } = lab1;
   const { l: L2, a: a2, b: b2 } = lab2;
   const rad = Math.PI / 180;
@@ -130,15 +168,12 @@ export interface DeltaE2000Options {
 }
 
 /** CIEDE2000 difference: 0 for the same color, about 1 where a difference starts to show, 100 for black and white. Ignores alpha. */
-export const deltaE2000 = (
-  rgb1: RgbColor,
-  rgb2: RgbColor,
-  { kL, kC, kH, white = 'd65' }: DeltaE2000Options = {}
-): number => {
+export const rgbDeltaE2000 = (rgb1: RgbColor, rgb2: RgbColor, options?: DeltaE2000Options): number => {
+  const { kL, kC, kH, white = 'd65' } = optionsOf<DeltaE2000Options>('deltaE2000', options, 'kL', 'kC', 'kH', 'white');
   if (white !== 'd65' && white !== 'd50')
     throw new RangeError(`deltaE2000: white must be 'd65' or 'd50', got "${String(white)}"`);
   const convert = white === 'd50' ? rgbToLab : rgbToLabD65;
-  return labDeltaE2000(convert(rgb1), convert(rgb2), kL, kC, kH);
+  return deltaE2000(convert(rgb1), convert(rgb2), kL, kC, kH);
 };
 
 export const labToRgb = ({ l, a, b, alpha }: LabColor): RgbColor => {
