@@ -161,6 +161,23 @@ describe("harmonies plugin", () => {
 });
 
 describe("minify plugin", () => {
+  it("with keepNone, returns a color with a none component as written", () => {
+    // A hex color with 0 in place of `none` mixes and interpolates differently.
+    for (const input of ["rgb(none 0 0)", "rgb(0 0 0 / none)", "hsl(NONE 100% 50%)", "oklch(0.5 0.1 none)"]) {
+      expect((colordx(input) as any).minify({ keepNone: true })).toBe(input);
+      expect((colordx(colordx(input)) as any).minify({ keepNone: true })).toBe(input);
+    }
+    expect((colordx("  rgb(none 0 0) ") as any).minify({ keepNone: true })).toBe("rgb(none 0 0)");
+  });
+
+  it("without keepNone, reads none as 0", () => {
+    expect((colordx("rgb(none 0 0)") as any).minify()).toBe("#000");
+  });
+
+  it("with keepNone, still shortens a color derived from one with a none component", () => {
+    expect((colordx("rgb(none 0 0)").alpha(1) as any).minify({ keepNone: true })).toBe("#000");
+  });
+
   it("returns shortest hex for shortable colors", () => {
     expect((colordx("#ff0000") as any).minify()).toBe("#f00");
     expect((colordx("#ffffff") as any).minify()).toBe("#fff");

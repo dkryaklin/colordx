@@ -647,6 +647,10 @@ colordx('#ff0000').minify({ name: true }); // 'red'  — requires names plugin
 colordx({ r: 0, g: 0, b: 0, alpha: 0 }).minify({ transparent: true }); // 'transparent'
 colordx({ r: 255, g: 0, b: 0, alpha: 0.5 }).minify({ alphaHex: true }); // '#ff000080'
 
+// `none` is read as 0. keepNone returns such a color as written, for CSS where it mixes:
+colordx('rgb(none 0 0)').minify(); // '#000'
+colordx('rgb(none 0 0)').minify({ keepNone: true }); // 'rgb(none 0 0)'
+
 // Disable specific formats to exclude them from candidates:
 colordx('#ff0000').minify({ hsl: false }); // skips HSL, picks from hex/RGB (a preference: see the half-byte note below)
 ```
