@@ -60,6 +60,8 @@ const fromOtherCopy = (input: unknown): RgbColor | null => {
 export class Colordx {
   private readonly _rgb: RgbColor;
   private readonly _valid: boolean;
+  /** The string this instance was parsed from, for `minify()`. */
+  readonly _source: string | undefined;
 
   constructor(input: AnyColor | Colordx | typeof _SENTINEL, _direct?: RgbColor) {
     if (input === _SENTINEL) {
@@ -68,11 +70,13 @@ export class Colordx {
     } else if (input instanceof Colordx) {
       this._valid = input._valid;
       this._rgb = input._rgb;
+      this._source = input._source;
       return;
     } else {
       const parsed = parse(input) ?? fromOtherCopy(input);
       this._valid = parsed !== null;
       this._rgb = parsed ?? { r: 0, g: 0, b: 0, alpha: 1 };
+      if (typeof input === 'string') this._source = input;
     }
     this._rgb.alpha = round3(this._rgb.alpha);
   }

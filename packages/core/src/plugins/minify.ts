@@ -10,6 +10,8 @@ interface MinifyOptions {
   alphaHex?: boolean;
   transparent?: boolean;
   name?: boolean;
+  /** Returns a color written with a `none` component unchanged. */
+  keepNone?: boolean;
 }
 
 declare module '@colordx/core' {
@@ -59,8 +61,14 @@ const toSrgbFunction = (c: Colordx): string => {
   return `color(srgb ${ch(r)} ${ch(g)} ${ch(b)}${alpha < 1 ? ` / ${alpha}` : ''})`;
 };
 
+const NONE = /\bnone\b/i;
+
 const minifyPlugin: Plugin = (ColordxClass) => {
   ColordxClass.prototype.minify = function (this: Colordx, options: MinifyOptions = {}) {
+    // A `none` component takes the value of the other color in a mix, a gradient or a transition,
+    // and no shorter form can express that.
+    if (options.keepNone && this._source !== undefined && this.isValid() && NONE.test(this._source))
+      return this._source.trim();
     if (outsideSrgb(this)) {
       const { l } = this.toOklch();
       const wide = l >= 0 && l <= 1 ? this.toOklchString() : toSrgbFunction(this);
