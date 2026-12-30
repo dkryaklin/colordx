@@ -3,7 +3,7 @@ import { SC, scanFunc, scanPctMask } from '../scan.js';
 import type { OklabColor, OklchColor, RgbColor } from '../types.js';
 import { oklabToRgb, oklabToRgbUnclamped, rgbToOklab } from './oklab.js';
 
-const oklchToOklab = ({ l, c, h, alpha }: OklchColor): OklabColor => ({
+export const oklchToOklab = ({ l, c, h, alpha }: OklchColor): OklabColor => ({
   l,
   a: c * Math.cos((h * Math.PI) / 180),
   b: c * Math.sin((h * Math.PI) / 180),

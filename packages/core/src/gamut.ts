@@ -1,10 +1,10 @@
 import { linearSrgbToOklab, oklabToLinear, parseOklabObjectRaw, parseOklabStringRaw } from './colorModels/oklab.js';
-import { parseOklchObjectRaw, parseOklchStringRaw } from './colorModels/oklch.js';
+import { oklchToOklab, parseOklchObjectRaw, parseOklchStringRaw } from './colorModels/oklch.js';
 import type { Colordx } from './colordx.js';
 import { clamp, isColordx } from './helpers.js';
 import { parse } from './parse.js';
-import { byteToLinear } from './transfer.js';
-import type { AnyColor, ColorParser, RgbColor } from './types.js';
+import { byteToLinear, linearToStoredRgb } from './transfer.js';
+import type { AnyColor, ColorParser, OklabColor, OklchColor, RgbColor } from './types.js';
 
 type RawOklab = { l: number; a: number; b: number; alpha: number };
 
@@ -158,3 +158,93 @@ export const toGamutCustom = (
   if (raw == null) return null;
   return cssGamutMap(raw, toLinear, fromLinear);
 };
+
+/** What gamut mapping needs to know about an RGB space. Its converters work on linear channels. */
+export interface GamutSpace {
+  fromOklab: LinearConverter;
+  toOklab: FromLinearConverter;
+  /** This and `toSrgb` are omitted for sRGB itself. */
+  fromSrgb?: FromLinearConverter;
+  toSrgb?: FromLinearConverter;
+}
+
+/** True when a linear sRGB color is inside `space`, with no tolerance. */
+const linearFits = (r: number, g: number, b: number, { fromSrgb }: GamutSpace): boolean => {
+  if (strictInGamut(r, g, b)) return true;
+  if (!fromSrgb) return false;
+  const [lr, lg, lb] = fromSrgb(r, g, b);
+  return strictInGamut(lr, lg, lb);
+};
+
+const mapOklab = (oklab: OklabColor, { fromOklab, toOklab, toSrgb }: GamutSpace): RgbColor => {
+  const { linear } = cssGamutMap(oklab, fromOklab, toOklab);
+  const [r, g, b] = toSrgb ? toSrgb(...linear) : linear;
+  return linearToStoredRgb(r, g, b, oklab.alpha);
+};
+
+export const fitOklab = (oklab: OklabColor, space: GamutSpace): RgbColor => {
+  const { l, a, b, alpha } = oklab;
+  const [sr, sg, sb] = oklabToLinear(l, a, b);
+  if (strictInGamut(sr, sg, sb)) return linearToStoredRgb(sr, sg, sb, alpha);
+  const { fromOklab, toOklab, fromSrgb, toSrgb } = space;
+  const own = fromSrgb ? fromSrgb(sr, sg, sb) : null;
+  if (own && strictInGamut(own[0], own[1], own[2])) return linearToStoredRgb(sr, sg, sb, alpha);
+  const [r0, g0, b0] = own ?? [sr, sg, sb];
+  const linear: readonly [number, number, number] =
+    l > 1 - 1e-7 ? [1, 1, 1] : l < 1e-7 ? [0, 0, 0] : bisectChroma(l, a, b, r0, g0, b0, fromOklab, toOklab);
+  const [r, g, bb] = toSrgb ? toSrgb(...linear) : linear;
+  return linearToStoredRgb(r, g, bb, alpha);
+};
+
+const channelsInRange = ({ r, g, b }: RgbColor): boolean =>
+  r >= 0 && r <= 255 && g >= 0 && g <= 255 && b >= 0 && b <= 255;
+
+export const fitRgb = (rgb: RgbColor, space: GamutSpace): RgbColor => {
+  if (channelsInRange(rgb)) return rgb;
+  const r = byteToLinear(rgb.r);
+  const g = byteToLinear(rgb.g);
+  const b = byteToLinear(rgb.b);
+  if (linearFits(r, g, b, space)) return rgb;
+  const [l, a, bb] = linearSrgbToOklab(r, g, b);
+  return mapOklab({ l, a, b: bb, alpha: rgb.alpha }, space);
+};
+
+export const oklabFits = (oklab: OklabColor, fromOklab: LinearConverter): boolean => {
+  const [r, g, b] = fromOklab(oklab.l, oklab.a, oklab.b);
+  return isLinearInGamut(r, g, b);
+};
+
+export const rgbFits = (rgb: RgbColor, fromSrgb: FromLinearConverter): boolean => {
+  if (channelsInRange(rgb)) return true;
+  const [r, g, b] = fromSrgb(byteToLinear(rgb.r), byteToLinear(rgb.g), byteToLinear(rgb.b));
+  return isLinearInGamut(r, g, b);
+};
+
+const channelFits = (byte: number): boolean => {
+  if (byte >= 0 && byte <= 255) return true;
+  const linear = byteToLinear(byte);
+  return linear >= -EPS && linear <= 1 + EPS;
+};
+
+const SRGB_GAMUT: GamutSpace = { fromOklab: oklabToLinear, toOklab: linearSrgbToOklab };
+
+/** True when an RGB color is inside sRGB, reading its channels as they are. */
+export const rgbInGamutSrgb = ({ r, g, b }: RgbColor): boolean => channelFits(r) && channelFits(g) && channelFits(b);
+
+/** True when an OKLab color is inside sRGB. */
+export const oklabInGamutSrgb = ({ l, a, b }: OklabColor): boolean => {
+  const [lr, lg, lb] = oklabToLinear(l, a, b);
+  return isLinearInGamut(lr, lg, lb);
+};
+
+/** True when an OKLCh color is inside sRGB. */
+export const oklchInGamutSrgb = (oklch: OklchColor): boolean => oklabInGamutSrgb(oklchToOklab(oklch));
+
+/** Maps an RGB color into sRGB by lowering its chroma, as CSS Color 4 does. Returns `rgb` when no channel is outside. */
+export const rgbToGamutSrgb = (rgb: RgbColor): RgbColor => fitRgb(rgb, SRGB_GAMUT);
+
+/** Maps an OKLab color into sRGB by lowering its chroma, as CSS Color 4 does, and returns it as RGB. */
+export const oklabToGamutSrgb = (oklab: OklabColor): RgbColor => fitOklab(oklab, SRGB_GAMUT);
+
+/** Maps an OKLCh color into sRGB by lowering its chroma, as CSS Color 4 does, and returns it as RGB. */
+export const oklchToGamutSrgb = (oklch: OklchColor): RgbColor => oklabToGamutSrgb(oklchToOklab(oklch));

@@ -54,5 +54,3 @@ export const parseHwbString = (input: unknown): RgbColor | null =>
   typeof input === 'string' && scanFunc(input, 'hwb(', 0)
     ? hwbToRgb(clampHwb({ h: SC[0]!, w: SC[1]!, b: SC[2]!, alpha: SC[3]! }))
     : null;
-parseHwbObject.inputKind = 'object' as const;
-parseHwbString.inputKind = 'string' as const;

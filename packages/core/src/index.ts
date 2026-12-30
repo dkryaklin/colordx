@@ -4,6 +4,7 @@ export { hslToRgbChannels, hslToRgbChannelsInto, rgbToHslChannels, rgbToHslChann
 export type { AdjustOptions, Plugin, SpaceName, SpaceOption } from './colordx.js';
 export { getFormat } from './parse.js';
 export { inGamutSrgb } from './gamut.js';
+export { linearSrgbToOklab, linearSrgbToOklabInto, oklabToLinear, oklabToLinearInto } from './colorModels/oklab.js';
 export {
   oklchToLinear,
   oklchToLinearInto,

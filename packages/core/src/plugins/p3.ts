@@ -1,11 +1,11 @@
 import { labToLinearSrgb, labToLinearSrgbInto, oklchToLinear, oklchToLinearInto } from '../channels.js';
-import { linearSrgbToOklab } from '../colorModels/oklab.js';
 import {
+  linearP3ToOklab,
   linearP3ToSrgb,
   oklabToLinearP3,
   parseP3Object,
   parseP3String,
-  rgbToP3Raw,
+  rgbToP3,
   srgbLinearToP3Linear,
   srgbLinearToP3LinearInto,
 } from '../colorModels/p3.js';
@@ -14,9 +14,6 @@ import { inGamutCustom, toGamutCustom } from '../gamut.js';
 import { fixedNotation, round } from '../helpers.js';
 import { srgbFromLinear } from '../transfer.js';
 import type { AnyColor, ColorParser, P3Color } from '../types.js';
-
-const p3FromLinear = (r: number, g: number, b: number): [number, number, number] =>
-  linearSrgbToOklab(...linearP3ToSrgb(r, g, b));
 
 declare module '@colordx/core' {
   interface Colordx {
@@ -84,14 +81,14 @@ export const inGamutP3 = (input: AnyColor | Colordx): boolean => inGamutCustom(i
 
 const p3: Plugin = (ColordxClass, parsers, formatParsers) => {
   ColordxClass.toGamutP3 = (input: AnyColor | Colordx) => {
-    const mapped = toGamutCustom(input, oklabToLinearP3, p3FromLinear, parseP3);
+    const mapped = toGamutCustom(input, oklabToLinearP3, linearP3ToOklab, parseP3);
     if (mapped === null || mapped.inGamut) return new ColordxClass(input);
     const [lpR, lpG, lpB] = mapped.linear;
     const [lr, lg, lb] = linearP3ToSrgb(lpR, lpG, lpB);
     return ColordxClass._makeFromLinearSrgb(lr, lg, lb, mapped.alpha, false);
   };
   ColordxClass.prototype.toP3 = function (precision = 4) {
-    const { r, g, b, alpha } = rgbToP3Raw(this._rawRgb());
+    const { r, g, b, alpha } = rgbToP3(this._rawRgb());
     return {
       r: round(r, precision),
       g: round(g, precision),

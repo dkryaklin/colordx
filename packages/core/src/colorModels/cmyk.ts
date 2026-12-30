@@ -1,4 +1,4 @@
-import { alphaAlias, clamp, hasBrand, isAnyNumber, isObject, round, sanitize } from '../helpers.js';
+import { alphaAlias, clamp, hasBrand, isAnyNumber, isObject, sanitize } from '../helpers.js';
 import { SC, scanFunc, scanPctMask } from '../scan.js';
 import type { CmykColor, RgbColor } from '../types.js';
 import { clampRgb } from './rgb.js';
@@ -23,9 +23,17 @@ export const rgbToCmykRaw = ({ r, g, b, alpha }: RgbColor): CmykColor => {
   };
 };
 
-export const rgbToCmyk = (rgb: RgbColor): CmykColor => {
-  const { c, m, y, k, alpha } = rgbToCmykRaw(rgb);
-  return { c: round(c, 2), m: round(m, 2), y: round(y, 2), k: round(k, 2), alpha };
+export const rgbToCmyk = ({ r, g, b, alpha }: RgbColor): CmykColor =>
+  rgbToCmykRaw({ r: clamp(r, 0, 255), g: clamp(g, 0, 255), b: clamp(b, 0, 255), alpha: clamp(alpha, 0, 1) });
+
+export const cmykToRgbRaw = (cmyk: CmykColor): RgbColor => {
+  const { c, m, y, k, alpha } = clampCmyk(cmyk);
+  return {
+    r: 255 * (1 - c / 100) * (1 - k / 100),
+    g: 255 * (1 - m / 100) * (1 - k / 100),
+    b: 255 * (1 - y / 100) * (1 - k / 100),
+    alpha,
+  };
 };
 
 const cmykToRgb = ({ c, m, y, k, alpha }: CmykColor): RgbColor =>

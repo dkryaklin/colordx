@@ -1,7 +1,8 @@
-import { labToXyzValues, labToXyzValuesInto } from './colorModels/lab.js';
+import { labToLinearSrgb, labToLinearSrgbInto, lchToLinearSrgb, lchToLinearSrgbInto } from './colorModels/lab.js';
 import { oklabToLinear, oklabToLinearInto } from './colorModels/oklab.js';
-import { xyzD50ToLinearSrgb, xyzD50ToLinearSrgbInto } from './colorModels/xyz.js';
 import { srgbFromLinear, srgbToLinear } from './transfer.js';
+
+export { labToLinearSrgb, labToLinearSrgbInto, lchToLinearSrgb, lchToLinearSrgbInto };
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -84,30 +85,6 @@ export const linearToRgbChannelsInto = (out: Float64Array | number[], lr: number
   out[0] = srgbFromLinear(lr);
   out[1] = srgbFromLinear(lg);
   out[2] = srgbFromLinear(lb);
-};
-
-/** CIE Lab (D50) → unclamped linear sRGB `[r, g, b]`. Channels outside [0, 1] are out of gamut. */
-export const labToLinearSrgb = (l: number, a: number, b: number): [number, number, number] => {
-  const [x, y, z] = labToXyzValues(l, a, b);
-  return xyzD50ToLinearSrgb(x, y, z);
-};
-
-/** Zero-allocation sibling of `labToLinearSrgb` — writes `[lr, lg, lb]` into `out`. */
-export const labToLinearSrgbInto = (out: Float64Array | number[], l: number, a: number, b: number): void => {
-  labToXyzValuesInto(out, l, a, b);
-  xyzD50ToLinearSrgbInto(out, out[0]!, out[1]!, out[2]!);
-};
-
-/** CIE LCh (D50) → unclamped linear sRGB `[r, g, b]`. Channels outside [0, 1] are out of gamut. */
-export const lchToLinearSrgb = (l: number, c: number, h: number): [number, number, number] => {
-  const hRad = h * DEG_TO_RAD;
-  return labToLinearSrgb(l, c * Math.cos(hRad), c * Math.sin(hRad));
-};
-
-/** Zero-allocation sibling of `lchToLinearSrgb` — writes `[lr, lg, lb]` into `out`. */
-export const lchToLinearSrgbInto = (out: Float64Array | number[], l: number, c: number, h: number): void => {
-  const hRad = h * DEG_TO_RAD;
-  labToLinearSrgbInto(out, l, c * Math.cos(hRad), c * Math.sin(hRad));
 };
 
 /** CIE Lab (D50) → gamma sRGB `[r, g, b]` in 0–1. Out-of-gamut channels exceed it. */

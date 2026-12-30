@@ -38,6 +38,7 @@ export const M1I_L_B = -0.004196076138675536,
   M1I_M_B = -0.7034186179359361,
   M1I_S_B = 1.7076146940746113;
 
+/** Zero-allocation sibling of `linearSrgbToOklab` — writes `[l, a, b]` into `out`. */
 export const linearSrgbToOklabInto = (out: Float64Array | number[], lr: number, lg: number, lb: number): void => {
   const lv = Math.cbrt(M1_LR * lr + M1_LG * lg + M1_LB * lb);
   const mv = Math.cbrt(M1_MR * lr + M1_MG * lg + M1_MB * lb);
@@ -47,6 +48,7 @@ export const linearSrgbToOklabInto = (out: Float64Array | number[], lr: number, 
   out[2] = M2_L_B * lv + M2_M_B * mv + M2_S_B * sv;
 };
 
+/** Linear sRGB → OKLab `[l, a, b]`, unrounded. */
 export const linearSrgbToOklab = (lr: number, lg: number, lb: number): [number, number, number] => {
   const lv = Math.cbrt(M1_LR * lr + M1_LG * lg + M1_LB * lb);
   const mv = Math.cbrt(M1_MR * lr + M1_MG * lg + M1_MB * lb);
@@ -78,6 +80,7 @@ export const oklabToRgb = ({ l, a, b, alpha }: OklabColor): RgbColor => {
   });
 };
 
+/** Zero-allocation sibling of `oklabToLinear` — writes `[lr, lg, lb]` into `out`. */
 export const oklabToLinearInto = (out: Float64Array | number[], l: number, a: number, b: number): void => {
   if (a === 0 && b === 0) {
     const v = l * l * l;
@@ -97,6 +100,7 @@ export const oklabToLinearInto = (out: Float64Array | number[], l: number, a: nu
   out[2] = M1I_L_B * lv + M1I_M_B * mv + M1I_S_B * sv;
 };
 
+/** OKLab → unclamped linear sRGB `[r, g, b]`, the inverse of `linearSrgbToOklab`. */
 export const oklabToLinear = (l: number, a: number, b: number): [number, number, number] => {
   if (a === 0 && b === 0) {
     const v = l * l * l;

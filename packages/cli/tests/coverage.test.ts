@@ -18,7 +18,7 @@ const NOT_EXPOSED = new Set([
   'createNearest',
   'parseNameString',
 ]);
-const CHANNEL_MATH = /Channels(Into)?$|Linear(Into|Srgb|AndSrgb)?(Into)?$/;
+const CHANNEL_MATH = /Channels(Into)?$|Linear(Into|Srgb|AndSrgb)?(Into)?$|^linearSrgbToOklab(Into)?$/;
 
 const covered = new Set(Object.values(COMMANDS).flatMap((c) => c.covers));
 const missing = (names: string[]) =>

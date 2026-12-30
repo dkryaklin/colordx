@@ -21,13 +21,14 @@ export const optionsOf = <T extends object>(
   options: unknown,
   k1: string,
   k2 = k1,
-  k3 = k1
+  k3 = k1,
+  k4 = k1
 ): Partial<T> => {
   if (options == null) return {};
   if (typeof options !== 'object' || Array.isArray(options))
     throw new TypeError(`${method}: options must be an object`);
   for (const key in options) {
-    if (key !== k1 && key !== k2 && key !== k3) throw new TypeError(`${method}: unknown option "${key}"`);
+    if (key !== k1 && key !== k2 && key !== k3 && key !== k4) throw new TypeError(`${method}: unknown option "${key}"`);
   }
   return options;
 };

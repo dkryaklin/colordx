@@ -21,12 +21,16 @@ import {
   lchToLinearAndSrgb,
   lchToLinearSrgb,
   lchToRgbChannels,
+  linearSrgbToOklab,
   linearToRgbChannels,
+  oklabToLinear,
   rgbToLinear,
 } from '@colordx/core';
 
 rgbToLinear(1, 0, 0);          // [1, 0, 0]           — 0–1 gamma sRGB in
 linearToRgbChannels(0.5, 0, 0); // [0.73536, 0, 0]   — the inverse: linear sRGB in, 0–1 gamma sRGB out
+linearSrgbToOklab(1, 0, 0);     // [0.62796, 0.22486, 0.12585] — linear sRGB → OKLab, unrounded
+oklabToLinear(0.62796, 0.22486, 0.12585); // ≈ [1, 0, 0] — the inverse
 labToLinearSrgb(54.29, 80.8, 69.89); // Lab D50 → linear sRGB (via XYZ D50)
 lchToLinearSrgb(54.29, 106.84, 40.86); // LCH D50 → Lab → linear sRGB
 
@@ -118,6 +122,8 @@ oklchToLinearAndSrgbInto(linOut, srgbOut, l, c, h); // both at once (distinct bu
 // from '@colordx/core' — non-OKLCH inputs → linear / gamma sRGB (complements oklchToLinear)
 rgbToLinearInto(out, r, g, b);             // 0–1 gamma sRGB → linear sRGB
 linearToRgbChannelsInto(out, lr, lg, lb);  // linear sRGB → 0–1 gamma sRGB
+linearSrgbToOklabInto(out, lr, lg, lb);    // linear sRGB → OKLab
+oklabToLinearInto(out, l, a, b);           // OKLab → linear sRGB
 labToLinearSrgbInto(out, l, a, b);         // CIE Lab (D50) → linear sRGB (via XYZ D50)
 labToRgbChannelsInto(out, l, a, b);        // CIE Lab (D50) → gamma sRGB
 labToLinearAndSrgbInto(linOut, srgbOut, l, a, b); // both (distinct buffers)

@@ -1,11 +1,11 @@
 import { labToLinearSrgb, labToLinearSrgbInto, oklchToLinear, oklchToLinearInto } from '../channels.js';
-import { linearSrgbToOklab } from '../colorModels/oklab.js';
 import {
+  linearProphotoToOklab,
   linearProphotoToSrgb,
   oklabToLinearProphoto,
   parseProphotoObject,
   parseProphotoString,
-  rgbToProphotoRaw,
+  rgbToProphoto,
   srgbLinearToProphotoLinear,
   srgbLinearToProphotoLinearInto,
 } from '../colorModels/prophoto.js';
@@ -14,9 +14,6 @@ import { inGamutCustom, toGamutCustom } from '../gamut.js';
 import { fixedNotation, round } from '../helpers.js';
 import { prophotoFromLinear } from '../transfer.js';
 import type { AnyColor, ColorParser, ProPhotoColor } from '../types.js';
-
-const prophotoFromLinearConverter = (r: number, g: number, b: number): [number, number, number] =>
-  linearSrgbToOklab(...linearProphotoToSrgb(r, g, b));
 
 declare module '@colordx/core' {
   interface Colordx {
@@ -90,14 +87,14 @@ export const inGamutProphoto = (input: AnyColor | Colordx): boolean =>
 
 const prophoto: Plugin = (ColordxClass, parsers, formatParsers) => {
   ColordxClass.toGamutProphoto = (input: AnyColor | Colordx) => {
-    const mapped = toGamutCustom(input, oklabToLinearProphoto, prophotoFromLinearConverter, parseProphoto);
+    const mapped = toGamutCustom(input, oklabToLinearProphoto, linearProphotoToOklab, parseProphoto);
     if (mapped === null || mapped.inGamut) return new ColordxClass(input);
     const [lrR, lrG, lrB] = mapped.linear;
     const [lr, lg, lb] = linearProphotoToSrgb(lrR, lrG, lrB);
     return ColordxClass._makeFromLinearSrgb(lr, lg, lb, mapped.alpha, false);
   };
   ColordxClass.prototype.toProphoto = function (precision = 5) {
-    const { r, g, b, alpha } = rgbToProphotoRaw(this._rawRgb());
+    const { r, g, b, alpha } = rgbToProphoto(this._rawRgb());
     return {
       r: round(r, precision),
       g: round(g, precision),

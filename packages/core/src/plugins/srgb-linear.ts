@@ -1,4 +1,4 @@
-import { parseSrgbLinearObject, parseSrgbLinearString, rgbToSrgbLinearRaw } from '../colorModels/srgb-linear.js';
+import { parseSrgbLinearObject, parseSrgbLinearString, rgbToSrgbLinear } from '../colorModels/srgb-linear.js';
 import type { Plugin } from '../colordx.js';
 import { fixedNotation, round } from '../helpers.js';
 import type { ColorParser, SrgbLinearColor } from '../types.js';
@@ -12,7 +12,7 @@ declare module '@colordx/core' {
 
 const srgbLinear: Plugin = (ColordxClass, parsers, formatParsers) => {
   ColordxClass.prototype.toSrgbLinear = function (precision = 5) {
-    const { r, g, b, alpha } = rgbToSrgbLinearRaw(this._rawRgb());
+    const { r, g, b, alpha } = rgbToSrgbLinear(this._rawRgb());
     return {
       r: round(r, precision),
       g: round(g, precision),

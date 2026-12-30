@@ -3,7 +3,7 @@ import { SC, scanColorRgb } from '../scan.js';
 import { byteToLinear, linearToStoredRgb } from '../transfer.js';
 import type { RgbColor, SrgbLinearColor } from '../types.js';
 
-export const rgbToSrgbLinearRaw = ({ r, g, b, alpha }: RgbColor): SrgbLinearColor => ({
+export const rgbToSrgbLinear = ({ r, g, b, alpha }: RgbColor): SrgbLinearColor => ({
   r: byteToLinear(r),
   g: byteToLinear(g),
   b: byteToLinear(b),
@@ -11,7 +11,7 @@ export const rgbToSrgbLinearRaw = ({ r, g, b, alpha }: RgbColor): SrgbLinearColo
   colorSpace: 'srgb-linear',
 });
 
-const srgbLinearToRgbUnclamped = ({ r, g, b, alpha }: SrgbLinearColor): RgbColor => linearToStoredRgb(r, g, b, alpha);
+export const srgbLinearToRgb = ({ r, g, b, alpha }: SrgbLinearColor): RgbColor => linearToStoredRgb(r, g, b, alpha);
 
 export const parseSrgbLinearObject = (input: unknown): RgbColor | null => {
   if (!isObject(input)) return null;
@@ -19,7 +19,7 @@ export const parseSrgbLinearObject = (input: unknown): RgbColor | null => {
   if (!('r' in input && 'g' in input && 'b' in input)) return null;
   const { r, g, b, alpha = alphaAlias(input) } = input as { r: unknown; g: unknown; b: unknown; alpha?: unknown };
   if (!isAnyNumber(r) || !isAnyNumber(g) || !isAnyNumber(b) || !isAnyNumber(alpha)) return null;
-  return srgbLinearToRgbUnclamped({
+  return srgbLinearToRgb({
     r: sanitize(r),
     g: sanitize(g),
     b: sanitize(b),
@@ -30,8 +30,5 @@ export const parseSrgbLinearObject = (input: unknown): RgbColor | null => {
 
 export const parseSrgbLinearString = (input: unknown): RgbColor | null =>
   scanColorRgb(input, 'color(srgb-linear ')
-    ? srgbLinearToRgbUnclamped({ r: SC[0]!, g: SC[1]!, b: SC[2]!, alpha: SC[3]!, colorSpace: 'srgb-linear' })
+    ? srgbLinearToRgb({ r: SC[0]!, g: SC[1]!, b: SC[2]!, alpha: SC[3]!, colorSpace: 'srgb-linear' })
     : null;
-
-parseSrgbLinearObject.inputKind = 'object' as const;
-parseSrgbLinearString.inputKind = 'string' as const;
